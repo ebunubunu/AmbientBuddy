@@ -24,6 +24,7 @@ public final class DMBSettings: ObservableObject {
         static let brightnessMinimumLevel = "brightnessMinimumLevel"
         static let brightnessCurveSteepness = "brightnessCurveSteepness"
         static let hasCapturedBrightnessNormalLevel = "hasCapturedBrightnessNormalLevel"
+        static let isDockIconHidden = "isDockIconHidden"
         
         static let defaultDarknessThreshold: Double = {
             DMBAmbientLightSensor.hardwareUsesLegacySensor() ? 20.0 : 52.0
@@ -59,7 +60,8 @@ public final class DMBSettings: ObservableObject {
             Keys.isAdjustBrightnessBasedOnAmbientLightEnabled: false,
             Keys.brightnessNormalLevel: 0.7,
             Keys.brightnessMinimumLevel: 0.30,
-            Keys.brightnessCurveSteepness: 1.0
+            Keys.brightnessCurveSteepness: 1.0,
+            Keys.isDockIconHidden: true
         ])
         
         self.isChangeSystemAppearanceBasedOnAmbientLightEnabled = defaults.bool(forKey: Keys.isChangeSystemAppearanceBasedOnAmbientLightEnabled)
@@ -72,6 +74,7 @@ public final class DMBSettings: ObservableObject {
         self.brightnessNormalLevel = defaults.optionalDoubleValue(forKey: Keys.brightnessNormalLevel) ?? 0.7
         self.brightnessMinimumLevel = defaults.optionalDoubleValue(forKey: Keys.brightnessMinimumLevel) ?? 0.30
         self.brightnessCurveSteepness = defaults.optionalDoubleValue(forKey: Keys.brightnessCurveSteepness) ?? 1.0
+        self.isDockIconHidden = defaults.bool(forKey: Keys.isDockIconHidden)
         
         if isPreviewing {
             self.isLaunchAtLoginEnabled = false
@@ -157,6 +160,10 @@ public final class DMBSettings: ObservableObject {
 
     @Published public var isAdjustBrightnessBasedOnAmbientLightEnabled: Bool {
         didSet { defaults.set(isAdjustBrightnessBasedOnAmbientLightEnabled, forKey: Keys.isAdjustBrightnessBasedOnAmbientLightEnabled) }
+    }
+
+    @Published public var isDockIconHidden: Bool {
+        didSet { defaults.set(isDockIconHidden, forKey: Keys.isDockIconHidden) }
     }
 
     @Published public var brightnessNormalLevel: Double {

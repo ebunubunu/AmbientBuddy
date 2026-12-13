@@ -66,6 +66,9 @@ struct SettingsView: View {
         .padding([.top, .bottom])
         .padding([.leading, .trailing], 22)
         .onAppear { reader.activate() }
+        .onChange(of: settings.isDockIconHidden) { hidden in
+            NSApp.setActivationPolicy(hidden ? .accessory : .regular)
+        }
     }
     
     private var settingsControls: some View {
@@ -74,6 +77,11 @@ struct SettingsView: View {
             Toggle(
                 "Launch at Login",
                 isOn: $settings.isLaunchAtLoginEnabled
+            )
+
+            Toggle(
+                "Hide Icon from Dock and App Switcher",
+                isOn: $settings.isDockIconHidden
             )
             
             Toggle(
@@ -189,7 +197,7 @@ struct SettingsView: View {
                                  minimum: settings.brightnessMinimumLevel,
                                  steepness: settings.brightnessCurveSteepness,
                                  ambient: brightness.smoothedAmbient)
-                .frame(height: 110)
+                .frame(height: 184)
 
             Text("Turn off “Automatically adjust brightness” in System Settings to prevent competing adjustments.")
                 .font(.system(size: 10))
@@ -227,45 +235,115 @@ private struct BrightnessCurveGraph: View {
     let ambient: Double
 
     var body: some View {
-        Canvas { context, size in
-            let left: CGFloat = 26
-            let right: CGFloat = 8
-            let top: CGFloat = 8
-            let bottom: CGFloat = 22
-            let plot = CGRect(x: left, y: top, width: max(1, size.width - left - right), height: max(1, size.height - top - bottom))
-            let xMin = max(threshold * 0.1, 0.001)
-            let xMax = max(threshold * 3, xMin * 2)
-            func x(_ value: Double) -> CGFloat {
-                let fraction = min(max((log(max(value, xMin)) - log(xMin)) / (log(xMax) - log(xMin)), 0), 1)
-                return plot.minX + CGFloat(fraction) * plot.width
+        VStack(spacing: 7) {
+            HStack(alignment: .center) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Brightness response")
+                        .font(.system(size: 12, weight: .semibold))
+                    Text("Logarithmic ambient scale")
+                        .font(.system(size: 10))
+                        .foregroundColor(Color(NSColor.secondaryLabelColor))
+                }
+                Spacer()
+                Text("\(normal * 100, specifier: "%.0f")% → \(minimum * 100, specifier: "%.0f")%")
+                    .font(.system(size: 10, weight: .medium).monospacedDigit())
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 5)
+                    .background(Color.accentColor.opacity(0.12), in: Capsule())
             }
-            func y(_ value: Double) -> CGFloat { plot.maxY - CGFloat(value) * plot.height }
 
-            var curve = Path()
-            for index in 0...80 {
-                let fraction = Double(index) / 80
-                let sample = exp(log(xMin) + fraction * (log(xMax) - log(xMin)))
-                let value = DMBBrightnessCurve.targetBrightness(ambient: sample, threshold: threshold,
-                                                                normal: normal, minimum: minimum, steepness: steepness)
-                let point = CGPoint(x: x(sample), y: y(value))
-                if index == 0 { curve.move(to: point) } else { curve.addLine(to: point) }
+            Canvas { context, size in
+                let left: CGFloat = 34
+                let right: CGFloat = 10
+                let top: CGFloat = 7
+                let bottom: CGFloat = 18
+                let plot = CGRect(x: left, y: top, width: max(1, size.width - left - right), height: max(1, size.height - top - bottom))
+                let xMin = max(threshold * 0.1, 0.001)
+                let xMax = max(threshold * 3, xMin * 2)
+                func x(_ value: Double) -> CGFloat {
+                    let fraction = min(max((log(max(value, xMin)) - log(xMin)) / (log(xMax) - log(xMin)), 0), 1)
+                    return plot.minX + CGFloat(fraction) * plot.width
+                }
+                func y(_ value: Double) -> CGFloat { plot.maxY - CGFloat(value) * plot.height }
+
+                for (value, label) in [(1.0, "100%"), (0.5, "50%"), (0.0, "0%" )] {
+                    let lineY = y(value)
+                    var grid = Path()
+                    grid.move(to: CGPoint(x: plot.minX, y: lineY))
+                    grid.addLine(to: CGPoint(x: plot.maxX, y: lineY))
+                    context.stroke(grid, with: .color(Color(NSColor.separatorColor).opacity(value == 0 ? 0.45 : 0.24)), lineWidth: 0.7)
+                    context.draw(Text(label).font(.system(size: 8, weight: .medium)).foregroundColor(Color(NSColor.tertiaryLabelColor)),
+                                 at: CGPoint(x: left - 6, y: lineY), anchor: .trailing)
+                }
+
+                for anchor in [threshold, threshold * 1.6] where anchor > 0 {
+                    var guide = Path()
+                    guide.move(to: CGPoint(x: x(anchor), y: plot.minY))
+                    guide.addLine(to: CGPoint(x: x(anchor), y: plot.maxY))
+                    context.stroke(guide, with: .color(Color(NSColor.tertiaryLabelColor).opacity(0.5)),
+                                   style: StrokeStyle(lineWidth: 0.8, dash: [3, 3]))
+                }
+
+                var curve = Path()
+                for index in 0...100 {
+                    let fraction = Double(index) / 100
+                    let sample = exp(log(xMin) + fraction * (log(xMax) - log(xMin)))
+                    let response = DMBBrightnessCurve.targetBrightness(ambient: sample, threshold: threshold,
+                                                                        normal: normal, minimum: minimum, steepness: steepness)
+                    let point = CGPoint(x: x(sample), y: y(response))
+                    if index == 0 { curve.move(to: point) } else { curve.addLine(to: point) }
+                }
+
+                var fill = curve
+                fill.addLine(to: CGPoint(x: plot.maxX, y: plot.maxY))
+                fill.addLine(to: CGPoint(x: plot.minX, y: plot.maxY))
+                fill.closeSubpath()
+                context.fill(fill, with: .linearGradient(
+                    Gradient(colors: [Color.accentColor.opacity(0.24), Color.accentColor.opacity(0.015)]),
+                    startPoint: CGPoint(x: plot.minX, y: plot.minY),
+                    endPoint: CGPoint(x: plot.minX, y: plot.maxY)
+                ))
+                context.stroke(curve, with: .color(Color.accentColor.opacity(0.16)), lineWidth: 7)
+                context.stroke(curve, with: .linearGradient(
+                    Gradient(colors: [Color.accentColor, Color.purple.opacity(0.9)]),
+                    startPoint: CGPoint(x: plot.minX, y: plot.minY),
+                    endPoint: CGPoint(x: plot.maxX, y: plot.minY)
+                ), style: StrokeStyle(lineWidth: 2.4, lineCap: .round, lineJoin: .round))
+
+                if ambient > 0 {
+                    let response = DMBBrightnessCurve.targetBrightness(ambient: ambient, threshold: threshold,
+                                                                        normal: normal, minimum: minimum, steepness: steepness)
+                    let marker = CGPoint(x: x(ambient), y: y(response))
+                    var markerGuide = Path()
+                    markerGuide.move(to: marker)
+                    markerGuide.addLine(to: CGPoint(x: marker.x, y: plot.maxY))
+                    context.stroke(markerGuide, with: .color(Color.accentColor.opacity(0.55)),
+                                   style: StrokeStyle(lineWidth: 1, dash: [2, 3]))
+                    context.fill(Path(ellipseIn: CGRect(x: marker.x - 9, y: marker.y - 9, width: 18, height: 18)),
+                                 with: .color(Color.accentColor.opacity(0.16)))
+                    context.fill(Path(ellipseIn: CGRect(x: marker.x - 5, y: marker.y - 5, width: 10, height: 10)),
+                                 with: .color(Color(NSColor.windowBackgroundColor)))
+                    context.fill(Path(ellipseIn: CGRect(x: marker.x - 3, y: marker.y - 3, width: 6, height: 6)),
+                                 with: .color(Color.accentColor))
+                }
+
+                context.draw(Text("0.1×T").font(.system(size: 8, weight: .medium)).foregroundColor(Color(NSColor.tertiaryLabelColor)),
+                             at: CGPoint(x: plot.minX, y: size.height - 4), anchor: .leading)
+                context.draw(Text("T").font(.system(size: 8, weight: .medium)).foregroundColor(Color(NSColor.tertiaryLabelColor)),
+                             at: CGPoint(x: x(max(threshold, xMin)), y: size.height - 4), anchor: .center)
+                context.draw(Text("3×T").font(.system(size: 8, weight: .medium)).foregroundColor(Color(NSColor.tertiaryLabelColor)),
+                             at: CGPoint(x: plot.maxX, y: size.height - 4), anchor: .trailing)
             }
-            context.stroke(curve, with: .color(Color.accentColor), lineWidth: 2)
-            if ambient > 0 {
-                let markerValue = DMBBrightnessCurve.targetBrightness(ambient: ambient, threshold: threshold,
-                                                                      normal: normal, minimum: minimum, steepness: steepness)
-                let marker = CGRect(x: x(ambient) - 4, y: y(markerValue) - 4, width: 8, height: 8)
-                context.fill(Path(ellipseIn: marker), with: .color(Color.orange))
-            }
-            context.stroke(Path(CGRect(x: plot.minX, y: plot.minY, width: plot.width, height: plot.height)),
-                           with: .color(Color(NSColor.separatorColor)), lineWidth: 0.5)
-            context.draw(Text("Brightness").font(.system(size: 9)).foregroundColor(.secondary),
-                         at: CGPoint(x: 12, y: plot.midY), anchor: .center)
-            context.draw(Text("0.1×T").font(.system(size: 9)).foregroundColor(.secondary),
-                         at: CGPoint(x: plot.minX, y: size.height - 7), anchor: .leading)
-            context.draw(Text("3×T").font(.system(size: 9)).foregroundColor(.secondary),
-                         at: CGPoint(x: plot.maxX, y: size.height - 7), anchor: .trailing)
+            .frame(height: 112)
         }
+        .padding(12)
+        .background(
+            LinearGradient(colors: [Color(NSColor.controlBackgroundColor), Color(NSColor.windowBackgroundColor).opacity(0.72)],
+                           startPoint: .topLeading, endPoint: .bottomTrailing),
+            in: RoundedRectangle(cornerRadius: 14, style: .continuous)
+        )
+        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous)
+            .stroke(Color(NSColor.separatorColor).opacity(0.45), lineWidth: 0.7))
     }
 }
 

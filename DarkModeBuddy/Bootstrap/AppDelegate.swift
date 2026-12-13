@@ -14,6 +14,7 @@ import os.log
 class AppDelegate: NSObject, NSApplicationDelegate {
 
     var window: NSWindow!
+    private var statusItem: NSStatusItem?
     
     let settings = DMBSettings()
     let sensorReader = DMBAmbientLightSensorReader(frequency: .fast)
@@ -36,6 +37,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         #if DEBUG
         Self.checkBrightnessCurveExamples()
         #endif
+        applyDockIconVisibility()
+        configureStatusItem()
         if shouldShowUI {
             settings.hasLaunchedAppBefore = true
             showSettingsWindow(nil)
@@ -72,6 +75,12 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     #endif
 
     @IBAction func showSettingsWindow(_ sender: Any?) {
+        if isShowingSettingsWindow {
+            window.makeKeyAndOrderFront(nil)
+            NSApp.activate(ignoringOtherApps: true)
+            return
+        }
+
         NSApp.setActivationPolicy(.regular)
         
         window = NSWindow(
@@ -97,6 +106,45 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         window.center()
         
         NSApp.activate(ignoringOtherApps: true)
+    }
+
+    private func configureStatusItem() {
+        let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+        if let button = item.button {
+            button.image = NSImage(systemSymbolName: "circle.lefthalf.filled", accessibilityDescription: "DarkModeBuddy Brightness")
+            if button.image == nil { button.title = "◐" }
+            button.toolTip = "DarkModeBuddy Brightness"
+        }
+
+        let menu = NSMenu()
+        menu.delegate = self
+        menu.addItem(NSMenuItem(title: "Launch at Login", action: #selector(toggleLaunchAtLogin(_:)), keyEquivalent: ""))
+        menu.items.last?.tag = 1
+        menu.addItem(NSMenuItem(title: "Change Theme Automatically", action: #selector(toggleAutomaticTheme(_:)), keyEquivalent: ""))
+        menu.items.last?.tag = 2
+        menu.addItem(NSMenuItem(title: "Adjust Brightness Based on Ambient Light", action: #selector(toggleAmbientBrightness(_:)), keyEquivalent: ""))
+        menu.items.last?.tag = 3
+        menu.addItem(.separator())
+        menu.addItem(NSMenuItem(title: "Open Settings", action: #selector(showSettingsWindow(_:)), keyEquivalent: ","))
+        for menuItem in menu.items where menuItem.action != nil { menuItem.target = self }
+        item.menu = menu
+        statusItem = item
+    }
+
+    private func applyDockIconVisibility() {
+        NSApp.setActivationPolicy(settings.isDockIconHidden ? .accessory : .regular)
+    }
+
+    @objc private func toggleLaunchAtLogin(_ sender: NSMenuItem) {
+        settings.isLaunchAtLoginEnabled.toggle()
+    }
+
+    @objc private func toggleAutomaticTheme(_ sender: NSMenuItem) {
+        settings.isChangeSystemAppearanceBasedOnAmbientLightEnabled.toggle()
+    }
+
+    @objc private func toggleAmbientBrightness(_ sender: NSMenuItem) {
+        settings.isAdjustBrightnessBasedOnAmbientLightEnabled.toggle()
     }
     
     @IBAction func terminate(_ sender: Any?) {
@@ -171,9 +219,17 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 extension AppDelegate: NSWindowDelegate {
 
     func windowWillClose(_ notification: Notification) {
-        NSApp.setActivationPolicy(.accessory)
+        applyDockIconVisibility()
         
         window = nil
     }
     
+}
+
+extension AppDelegate: NSMenuDelegate {
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        menu.items.first(where: { $0.tag == 1 })?.state = settings.isLaunchAtLoginEnabled ? .on : .off
+        menu.items.first(where: { $0.tag == 2 })?.state = settings.isChangeSystemAppearanceBasedOnAmbientLightEnabled ? .on : .off
+        menu.items.first(where: { $0.tag == 3 })?.state = settings.isAdjustBrightnessBasedOnAmbientLightEnabled ? .on : .off
+    }
 }
