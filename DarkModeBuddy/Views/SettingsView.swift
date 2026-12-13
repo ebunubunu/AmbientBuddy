@@ -87,7 +87,6 @@ struct SettingsView: View {
                 settingsControlsContent
             } else {
                 ScrollView { settingsControlsContent }
-                    .padding(.trailing, -7)
             }
         }
     }
@@ -202,6 +201,12 @@ struct SettingsView: View {
             brightnessControls
         }
         .padding(.trailing, isScreenshotMode ? 0 : 9)
+        .background {
+            if !isScreenshotMode {
+                CenterSettingsScroller(trailingContentInset: 9)
+                    .frame(width: 0, height: 0)
+            }
+        }
     }
 
     private var brightnessControls: some View {
@@ -286,6 +291,49 @@ struct SettingsView: View {
     private var brightnessMinimumRange: ClosedRange<Double> {
         let upperBound = min(0.8, settings.brightnessNormalLevel)
         return upperBound < 0.05 ? 0...max(0, upperBound) : 0.05...upperBound
+    }
+}
+
+private struct CenterSettingsScroller: NSViewRepresentable {
+    let trailingContentInset: CGFloat
+
+    func makeNSView(context: Context) -> NSView {
+        NSView(frame: .zero)
+    }
+
+    func updateNSView(_ probe: NSView, context: Context) {
+        DispatchQueue.main.async {
+            var ancestor: NSView? = probe
+            while let view = ancestor, !(view is NSScrollView) {
+                ancestor = view.superview
+            }
+            guard let scrollView = ancestor as? NSScrollView,
+                  let documentView = scrollView.documentView,
+                  let scroller = scrollView.verticalScroller,
+                  let windowContentView = scrollView.window?.contentView else { return }
+
+            scrollView.layoutSubtreeIfNeeded()
+            let contentRight = scrollView.convert(
+                NSPoint(x: documentView.bounds.maxX - trailingContentInset, y: 0),
+                from: documentView
+            ).x
+            let windowRight = scrollView.convert(
+                NSPoint(x: windowContentView.bounds.maxX, y: 0),
+                from: windowContentView
+            ).x
+            let targetCenter = (contentRight + windowRight) / 2
+            let scrollerCenter = scrollView.convert(
+                NSPoint(x: scroller.bounds.midX, y: scroller.bounds.midY),
+                from: scroller
+            ).x
+            let adjustment = targetCenter - scrollerCenter
+            guard abs(adjustment) > 0.5 else { return }
+
+            var insets = scrollView.scrollerInsets
+            insets.right -= adjustment
+            scrollView.scrollerInsets = insets
+            scrollView.tile()
+        }
     }
 }
 
