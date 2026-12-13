@@ -202,6 +202,12 @@ struct SettingsView: View {
             brightnessControls
         }
         .padding(.trailing, isScreenshotMode ? 0 : 9)
+        .background {
+            if !isScreenshotMode {
+                SettingsScrollerOffset(points: 10)
+                    .frame(width: 0, height: 0)
+            }
+        }
     }
 
     private var brightnessControls: some View {
@@ -286,6 +292,47 @@ struct SettingsView: View {
     private var brightnessMinimumRange: ClosedRange<Double> {
         let upperBound = min(0.8, settings.brightnessNormalLevel)
         return upperBound < 0.05 ? 0...max(0, upperBound) : 0.05...upperBound
+    }
+}
+
+private struct SettingsScrollerOffset: NSViewRepresentable {
+    let points: CGFloat
+
+    final class Coordinator {
+        weak var scrollView: NSScrollView?
+        var originalInsets: NSEdgeInsets?
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator() }
+
+    func makeNSView(context: Context) -> NSView { NSView(frame: .zero) }
+
+    func updateNSView(_ probe: NSView, context: Context) {
+        let coordinator = context.coordinator
+        DispatchQueue.main.async {
+            var ancestor: NSView? = probe
+            while let view = ancestor, !(view is NSScrollView) {
+                ancestor = view.superview
+            }
+            guard let scrollView = ancestor as? NSScrollView else { return }
+
+            if coordinator.scrollView !== scrollView {
+                coordinator.scrollView = scrollView
+                coordinator.originalInsets = scrollView.scrollerInsets
+            }
+            guard var insets = coordinator.originalInsets else { return }
+            insets.right -= points
+            guard abs(scrollView.scrollerInsets.right - insets.right) > 0.1 else { return }
+            scrollView.scrollerInsets = insets
+            scrollView.tile()
+        }
+    }
+
+    static func dismantleNSView(_ probe: NSView, coordinator: Coordinator) {
+        guard let scrollView = coordinator.scrollView,
+              let originalInsets = coordinator.originalInsets else { return }
+        scrollView.scrollerInsets = originalInsets
+        scrollView.tile()
     }
 }
 
