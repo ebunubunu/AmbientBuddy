@@ -11,6 +11,7 @@ import DarkModeBuddyCore
 struct SettingsView: View {
     @EnvironmentObject var reader: DMBAmbientLightSensorReader
     @EnvironmentObject var settings: DMBSettings
+    @EnvironmentObject var brightness: DMBBrightnessController
 
     private let darknessInterval: ClosedRange<Double> = 0...30000
 
@@ -68,7 +69,8 @@ struct SettingsView: View {
     }
     
     private var settingsControls: some View {
-        VStack(alignment: .leading, spacing: 32) {
+        ScrollView {
+        VStack(alignment: .leading, spacing: 22) {
             Toggle(
                 "Launch at Login",
                 isOn: $settings.isLaunchAtLoginEnabled
@@ -140,6 +142,129 @@ struct SettingsView: View {
                 .foregroundColor(Color(NSColor.tertiaryLabelColor))
 //                .multilineTextAlignment(.center)
                 .lineLimit(nil)
+
+            Divider()
+
+            brightnessControls
+        }
+        }
+    }
+
+    private var brightnessControls: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Brightness").font(.headline)
+            Toggle("Adjust Brightness Based on Ambient Light", isOn: $settings.isAdjustBrightnessBasedOnAmbientLightEnabled)
+
+            VStack(alignment: .leading, spacing: 8) {
+                brightnessSlider("Normal", value: $settings.brightnessNormalLevel, range: 0...1)
+                brightnessSlider("Minimum", value: $settings.brightnessMinimumLevel,
+                                 range: brightnessMinimumRange)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Curve Steepness")
+                    Slider(value: $settings.brightnessCurveSteepness, in: 0.5...2.0)
+                    HStack { Text("Gentle"); Spacer(); Text("Aggressive") }
+                        .font(.system(size: 10)).foregroundColor(Color(NSColor.secondaryLabelColor))
+                }
+            }
+            .disabled(!settings.isAdjustBrightnessBasedOnAmbientLightEnabled || !brightness.isAvailable)
+
+            HStack(spacing: 5) {
+                Text("Ambient: \(brightness.ambient, specifier: "%.0f")")
+                Text("Target: \(brightness.targetBrightness * 100, specifier: "%.0f")%")
+                Spacer()
+                if let until = brightness.pausedUntil, until > Date() {
+                    Text("Paused (manual adjustment)")
+                    Button("Resume") { brightness.resume() }
+                } else if settings.isAdjustBrightnessBasedOnAmbientLightEnabled {
+                    Text(brightness.isAvailable ? "Active" : "Display unavailable")
+                } else {
+                    Text("Off")
+                }
+            }
+            .font(.system(size: 11))
+            .foregroundColor(Color(NSColor.secondaryLabelColor))
+
+            BrightnessCurveGraph(threshold: settings.darknessThreshold,
+                                 normal: settings.brightnessNormalLevel,
+                                 minimum: settings.brightnessMinimumLevel,
+                                 steepness: settings.brightnessCurveSteepness,
+                                 ambient: brightness.smoothedAmbient)
+                .frame(height: 110)
+
+            Text("Turn off “Automatically adjust brightness” in System Settings to prevent competing adjustments.")
+                .font(.system(size: 10))
+                .foregroundColor(Color(NSColor.tertiaryLabelColor))
+
+            Button("Reset brightness settings") { settings.resetBrightnessSettings() }
+                .font(.system(size: 11))
+        }
+    }
+
+    private func brightnessSlider(_ title: String, value: Binding<Double>, range: ClosedRange<Double>) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            HStack {
+                Text(title)
+                Spacer()
+                Text("\(value.wrappedValue * 100, specifier: "%.0f")%")
+                    .monospacedDigit()
+            }
+            .font(.system(size: 12))
+            Slider(value: value, in: range)
+        }
+    }
+
+    private var brightnessMinimumRange: ClosedRange<Double> {
+        let upperBound = min(0.8, settings.brightnessNormalLevel)
+        return upperBound < 0.05 ? 0...max(0, upperBound) : 0.05...upperBound
+    }
+}
+
+private struct BrightnessCurveGraph: View {
+    let threshold: Double
+    let normal: Double
+    let minimum: Double
+    let steepness: Double
+    let ambient: Double
+
+    var body: some View {
+        Canvas { context, size in
+            let left: CGFloat = 26
+            let right: CGFloat = 8
+            let top: CGFloat = 8
+            let bottom: CGFloat = 22
+            let plot = CGRect(x: left, y: top, width: max(1, size.width - left - right), height: max(1, size.height - top - bottom))
+            let xMin = max(threshold * 0.1, 0.001)
+            let xMax = max(threshold * 3, xMin * 2)
+            func x(_ value: Double) -> CGFloat {
+                let fraction = min(max((log(max(value, xMin)) - log(xMin)) / (log(xMax) - log(xMin)), 0), 1)
+                return plot.minX + CGFloat(fraction) * plot.width
+            }
+            func y(_ value: Double) -> CGFloat { plot.maxY - CGFloat(value) * plot.height }
+
+            var curve = Path()
+            for index in 0...80 {
+                let fraction = Double(index) / 80
+                let sample = exp(log(xMin) + fraction * (log(xMax) - log(xMin)))
+                let value = DMBBrightnessCurve.targetBrightness(ambient: sample, threshold: threshold,
+                                                                normal: normal, minimum: minimum, steepness: steepness)
+                let point = CGPoint(x: x(sample), y: y(value))
+                if index == 0 { curve.move(to: point) } else { curve.addLine(to: point) }
+            }
+            context.stroke(curve, with: .color(Color.accentColor), lineWidth: 2)
+            if ambient > 0 {
+                let markerValue = DMBBrightnessCurve.targetBrightness(ambient: ambient, threshold: threshold,
+                                                                      normal: normal, minimum: minimum, steepness: steepness)
+                let marker = CGRect(x: x(ambient) - 4, y: y(markerValue) - 4, width: 8, height: 8)
+                context.fill(Path(ellipseIn: marker), with: .color(Color.orange))
+            }
+            context.stroke(Path(CGRect(x: plot.minX, y: plot.minY, width: plot.width, height: plot.height)),
+                           with: .color(Color(NSColor.separatorColor)), lineWidth: 0.5)
+            context.draw(Text("Brightness").font(.system(size: 9)).foregroundColor(.secondary),
+                         at: CGPoint(x: 12, y: plot.midY), anchor: .center)
+            context.draw(Text("0.1×T").font(.system(size: 9)).foregroundColor(.secondary),
+                         at: CGPoint(x: plot.minX, y: size.height - 7), anchor: .leading)
+            context.draw(Text("3×T").font(.system(size: 9)).foregroundColor(.secondary),
+                         at: CGPoint(x: plot.maxX, y: size.height - 7), anchor: .trailing)
         }
     }
 }

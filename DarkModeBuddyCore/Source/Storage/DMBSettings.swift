@@ -19,6 +19,11 @@ public final class DMBSettings: ObservableObject {
         static let disableAppearanceChangeInClamshellMode = "disableAppearanceChangeInClamshellMode"
         static let enableImmediateChangeOnComputerWake = "enableImmediateChangeOnComputerWake"
         static let extraThresholdBeforeRevertingToLightMode = "extraThresholdBeforeRevertingToLightMode"
+        static let isAdjustBrightnessBasedOnAmbientLightEnabled = "isAdjustBrightnessBasedOnAmbientLightEnabled"
+        static let brightnessNormalLevel = "brightnessNormalLevel"
+        static let brightnessMinimumLevel = "brightnessMinimumLevel"
+        static let brightnessCurveSteepness = "brightnessCurveSteepness"
+        static let hasCapturedBrightnessNormalLevel = "hasCapturedBrightnessNormalLevel"
         
         static let defaultDarknessThreshold: Double = {
             DMBAmbientLightSensor.hardwareUsesLegacySensor() ? 20.0 : 52.0
@@ -50,7 +55,11 @@ public final class DMBSettings: ObservableObject {
             Keys.ambientLightSmoothingConstant: Keys.defaultAmbientLightSmoothingConstant,
             Keys.disableAppearanceChangeInClamshellMode: true,
             Keys.enableImmediateChangeOnComputerWake: true,
-            Keys.extraThresholdBeforeRevertingToLightMode: Keys.defaultExtraThresholdBeforeRevertingToLightMode
+            Keys.extraThresholdBeforeRevertingToLightMode: Keys.defaultExtraThresholdBeforeRevertingToLightMode,
+            Keys.isAdjustBrightnessBasedOnAmbientLightEnabled: false,
+            Keys.brightnessNormalLevel: 0.7,
+            Keys.brightnessMinimumLevel: 0.30,
+            Keys.brightnessCurveSteepness: 1.0
         ])
         
         self.isChangeSystemAppearanceBasedOnAmbientLightEnabled = defaults.bool(forKey: Keys.isChangeSystemAppearanceBasedOnAmbientLightEnabled)
@@ -59,6 +68,10 @@ public final class DMBSettings: ObservableObject {
         self.darknessThresholdIntervalInSeconds = defaults.optionalDoubleValue(forKey: Keys.darknessThresholdIntervalInSeconds) ?? Keys.defaultDarknessThresholdIntervalInSeconds
         self.ambientLightSmoothingConstant = defaults.optionalDoubleValue(forKey: Keys.ambientLightSmoothingConstant) ?? Keys.defaultAmbientLightSmoothingConstant
         self.extraThresholdBeforeRevertingToLightMode = defaults.optionalDoubleValue(forKey: Keys.extraThresholdBeforeRevertingToLightMode) ?? Keys.defaultExtraThresholdBeforeRevertingToLightMode
+        self.isAdjustBrightnessBasedOnAmbientLightEnabled = defaults.bool(forKey: Keys.isAdjustBrightnessBasedOnAmbientLightEnabled)
+        self.brightnessNormalLevel = defaults.optionalDoubleValue(forKey: Keys.brightnessNormalLevel) ?? 0.7
+        self.brightnessMinimumLevel = defaults.optionalDoubleValue(forKey: Keys.brightnessMinimumLevel) ?? 0.30
+        self.brightnessCurveSteepness = defaults.optionalDoubleValue(forKey: Keys.brightnessCurveSteepness) ?? 1.0
         
         if isPreviewing {
             self.isLaunchAtLoginEnabled = false
@@ -140,6 +153,52 @@ public final class DMBSettings: ObservableObject {
                 forKey: Keys.extraThresholdBeforeRevertingToLightMode
             )
         }
+    }
+
+    @Published public var isAdjustBrightnessBasedOnAmbientLightEnabled: Bool {
+        didSet { defaults.set(isAdjustBrightnessBasedOnAmbientLightEnabled, forKey: Keys.isAdjustBrightnessBasedOnAmbientLightEnabled) }
+    }
+
+    @Published public var brightnessNormalLevel: Double {
+        didSet {
+            let normal = min(max(brightnessNormalLevel, 0), 1)
+            defaults.set(normal, forKey: Keys.brightnessNormalLevel)
+            if brightnessMinimumLevel > normal {
+                brightnessMinimumLevel = normalizedBrightnessMinimum(normal)
+            }
+        }
+    }
+
+    @Published public var brightnessMinimumLevel: Double {
+        didSet {
+            let minimum = normalizedBrightnessMinimum(brightnessMinimumLevel)
+            defaults.set(minimum, forKey: Keys.brightnessMinimumLevel)
+        }
+    }
+
+    @Published public var brightnessCurveSteepness: Double {
+        didSet { defaults.set(min(max(brightnessCurveSteepness, 0.5), 2.0), forKey: Keys.brightnessCurveSteepness) }
+    }
+
+    /// Captures the current display level once, when ambient brightness is first enabled.
+    public func captureBrightnessNormalLevelIfNeeded(_ value: Double?) {
+        guard !defaults.bool(forKey: Keys.hasCapturedBrightnessNormalLevel) else { return }
+        if let value { brightnessNormalLevel = min(max(value, 0), 1) }
+        else { brightnessNormalLevel = 0.7 }
+        defaults.set(true, forKey: Keys.hasCapturedBrightnessNormalLevel)
+    }
+
+    public func resetBrightnessSettings() {
+        isAdjustBrightnessBasedOnAmbientLightEnabled = false
+        brightnessNormalLevel = 0.7
+        brightnessMinimumLevel = 0.30
+        brightnessCurveSteepness = 1.0
+        defaults.set(false, forKey: Keys.hasCapturedBrightnessNormalLevel)
+    }
+
+    private func normalizedBrightnessMinimum(_ value: Double) -> Double {
+        let upperBound = min(max(brightnessNormalLevel, 0), 0.8)
+        return upperBound < 0.05 ? upperBound : min(max(value, 0.05), upperBound)
     }
     
     // MARK: - Launch at login

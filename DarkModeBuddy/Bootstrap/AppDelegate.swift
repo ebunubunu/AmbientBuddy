@@ -8,7 +8,7 @@
 import Cocoa
 import SwiftUI
 import DarkModeBuddyCore
-import Sparkle
+import os.log
 
 @main
 class AppDelegate: NSObject, NSApplicationDelegate {
@@ -16,9 +16,14 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     var window: NSWindow!
     
     let settings = DMBSettings()
+    let sensorReader = DMBAmbientLightSensorReader(frequency: .fast)
 
     lazy var switcher: DMBSystemAppearanceSwitcher = {
-        DMBSystemAppearanceSwitcher(settings: settings)
+        DMBSystemAppearanceSwitcher(settings: settings, reader: sensorReader)
+    }()
+
+    lazy var brightnessController: DMBBrightnessController = {
+        DMBBrightnessController(settings: settings, reader: sensorReader)
     }()
     
     private var shouldShowUI: Bool {
@@ -27,17 +32,17 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         || UserDefaults.standard.bool(forKey: "ShowSettings")
     }
     
-    func applicationWillFinishLaunching(_ notification: Notification) {
-        SUUpdater.shared()?.delegate = self
-    }
-
     func applicationDidFinishLaunching(_ aNotification: Notification) {
+        #if DEBUG
+        Self.checkBrightnessCurveExamples()
+        #endif
         if shouldShowUI {
             settings.hasLaunchedAppBefore = true
             showSettingsWindow(nil)
         }
         
         switcher.activate()
+        brightnessController.activate()
         
         NSWorkspace.shared.notificationCenter.addObserver(
             self,
@@ -46,20 +51,37 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             object: nil
         )
     }
-    
-    private lazy var sensorReader = DMBAmbientLightSensorReader(frequency: .realtime)
+
+    #if DEBUG
+    private static func checkBrightnessCurveExamples() {
+        let fixtures: [(Double, Double)] = [(80, 0.70), (50, 0.61), (40, 0.57), (25, 0.48), (10, 0.30)]
+        for (ambient, expected) in fixtures {
+            let actual = DMBBrightnessCurve.targetBrightness(ambient: ambient, threshold: 50,
+                                                             normal: 0.70, minimum: 0.30, steepness: 1)
+            os_log("Brightness curve check A=%.0f target=%.3f expected≈%.2f", type: .debug, ambient, actual, expected)
+            assert(abs(actual - expected) < 0.015)
+        }
+        assert(DMBBrightnessCurve.targetBrightness(ambient: 40, threshold: 50, normal: 0.7, minimum: 0.3, steepness: 2)
+               < DMBBrightnessCurve.targetBrightness(ambient: 40, threshold: 50, normal: 0.7, minimum: 0.3, steepness: 1))
+        assert(DMBBrightnessCurve.targetBrightness(ambient: 40, threshold: 50, normal: 0.7, minimum: 0.3, steepness: 0.5)
+               > DMBBrightnessCurve.targetBrightness(ambient: 40, threshold: 50, normal: 0.7, minimum: 0.3, steepness: 1))
+        assert(DMBBrightnessCurve.targetBrightness(ambient: 10, threshold: 50, normal: 0.7, minimum: 0.3, steepness: 1) == 0.3)
+        assert(DMBBrightnessCurve.targetBrightness(ambient: 20, threshold: 0, normal: 0.7, minimum: 0.3, steepness: 1) == 0.7)
+        assert(DMBBrightnessCurve.targetBrightness(ambient: 20, threshold: 50, normal: 0.7, minimum: 0.9, steepness: 1) == 0.7)
+    }
+    #endif
 
     @IBAction func showSettingsWindow(_ sender: Any?) {
         NSApp.setActivationPolicy(.regular)
         
         window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 385, height: 360),
+            contentRect: NSRect(x: 0, y: 0, width: 420, height: 650),
             styleMask: [.titled, .closable, .miniaturizable, .fullSizeContentView],
             backing: .buffered, defer: false)
         window.center()
         window.setFrameAutosaveName("Settings")
         window.titlebarAppearsTransparent = true
-        window.title = "DarkModeBuddy Settings"
+        window.title = "DarkModeBuddy Brightness Settings"
         window.isMovableByWindowBackground = true
         window.delegate = self
         window.isReleasedWhenClosed = false
@@ -67,6 +89,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         let view = SettingsView()
             .environmentObject(sensorReader)
             .environmentObject(settings)
+            .environmentObject(brightnessController)
         
         window.contentView = NSHostingView(rootView: view)
         
@@ -134,6 +157,10 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             return .terminateCancel
         }
     }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        brightnessController.restoreOnQuit()
+    }
     
     @objc func receivedShutdownNotification(_ note: Notification) {
         shouldSkipTerminationConfirmation = true
@@ -147,19 +174,6 @@ extension AppDelegate: NSWindowDelegate {
         NSApp.setActivationPolicy(.accessory)
         
         window = nil
-    }
-    
-}
-
-extension AppDelegate: SUUpdaterDelegate {
-    
-    func updaterWillRelaunchApplication(_ updater: SUUpdater) {
-        shouldSkipTerminationConfirmation = true
-        shouldShowSettingsOnNextLaunch = true
-    }
-    
-    func updater(_ updater: SUUpdater, didCancelInstallUpdateOnQuit item: SUAppcastItem) {
-        shouldSkipTerminationConfirmation = false
     }
     
 }

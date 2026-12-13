@@ -15,7 +15,7 @@
             <BuildableReference
                BuildableIdentifier = "primary"
                BlueprintIdentifier = "F479410525E5EA5A001BB982"
-               BuildableName = "DarkModeBuddy.app"
+               BuildableName = "DarkModeBuddy Brightness.app"
                BlueprintName = "DarkModeBuddy"
                ReferencedContainer = "container:DarkModeBuddy.xcodeproj">
             </BuildableReference>
@@ -45,7 +45,7 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "F479410525E5EA5A001BB982"
-            BuildableName = "DarkModeBuddy.app"
+            BuildableName = "DarkModeBuddy Brightness.app"
             BlueprintName = "DarkModeBuddy"
             ReferencedContainer = "container:DarkModeBuddy.xcodeproj">
          </BuildableReference>
@@ -76,7 +76,7 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "F479410525E5EA5A001BB982"
-            BuildableName = "DarkModeBuddy.app"
+            BuildableName = "DarkModeBuddy Brightness.app"
             BlueprintName = "DarkModeBuddy"
             ReferencedContainer = "container:DarkModeBuddy.xcodeproj">
          </BuildableReference>
