@@ -9,6 +9,7 @@ public final class DMBBrightnessController: ObservableObject {
     private let logger = OSLog(subsystem: kDarkModeBuddyCoreSubsystemName, category: "DMBBrightnessController")
     private var cancellables = Set<AnyCancellable>()
     private var fadeTimer: Timer?
+    private var lastFadeTickTime: Date?
     private var lastSampleTime: Date?
     private var lastAppSetBrightness: Double?
     private var manualMismatchChecks = 0
@@ -58,7 +59,6 @@ public final class DMBBrightnessController: ObservableObject {
         settings.$brightnessAmbientResponseFactor.receive(on: RunLoop.main)
             .sink { [weak self] _ in self?.recalculateTarget(force: true) }.store(in: &cancellables)
         setupWakeHandling()
-        fadeTimer = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] _ in self?.fadeTick() }
         if settings.isAdjustBrightnessBasedOnAmbientLightEnabled { setEnabled(true) }
     }
 
@@ -91,10 +91,18 @@ public final class DMBBrightnessController: ObservableObject {
             manualOverrideSinceChange = false
             pausedUntil = nil
             isActive = true
+            lastFadeTickTime = Date()
+            fadeTimer?.invalidate()
+            fadeTimer = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak self] _ in
+                self?.fadeTick()
+            }
             recalculateTarget(force: true)
             logState("active")
         } else {
             isActive = false
+            fadeTimer?.invalidate()
+            fadeTimer = nil
+            lastFadeTickTime = nil
             pausedUntil = nil
             if changedDisplay && !manualOverrideSinceChange {
                 _ = display.setBrightness(settings.brightnessNormalLevel)
@@ -157,15 +165,18 @@ public final class DMBBrightnessController: ObservableObject {
 
     private func fadeTick() {
         guard settings.isAdjustBrightnessBasedOnAmbientLightEnabled, isActive else { return }
+        let now = Date()
+        let elapsed = min(max(now.timeIntervalSince(lastFadeTickTime ?? now), 0), 0.5)
+        lastFadeTickTime = now
         if let until = pausedUntil {
-            if Date() >= until {
+            if now >= until {
                 resume()
             }
             return
         }
-        if Date().timeIntervalSince(lastClamshellCheck) >= 1 {
+        if now.timeIntervalSince(lastClamshellCheck) >= 1 {
             cachedClamshellClosed = ClamshellStateChecker.isClamshellClosed()
-            lastClamshellCheck = Date()
+            lastClamshellCheck = now
         }
         guard !cachedClamshellClosed, let actual = display.currentBrightness() else { return }
         actualBrightness = actual
@@ -182,7 +193,8 @@ public final class DMBBrightnessController: ObservableObject {
         }
         let difference = targetBrightness - actual
         guard abs(difference) > 0.001 else { return }
-        let next = actual + min(max(difference, -0.002), 0.002)
+        let maximumStep = 0.02 * elapsed
+        let next = actual + min(max(difference, -maximumStep), maximumStep)
         if display.setBrightness(next) {
             lastAppSetBrightness = next
             actualBrightness = next
@@ -194,6 +206,7 @@ public final class DMBBrightnessController: ObservableObject {
         manualOverrideSinceChange = true
         changedDisplay = false
         pausedUntil = Date().addingTimeInterval(30 * 60)
+        lastFadeTickTime = Date()
         lastAppSetBrightness = actual
         actualBrightness = actual
         manualMismatchChecks = 0
