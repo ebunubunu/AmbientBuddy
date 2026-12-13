@@ -29,6 +29,7 @@
 		A10000000000000000000001 /* DMBBrightnessCurve.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000004 /* DMBBrightnessCurve.swift */; };
 		A10000000000000000000002 /* DMBDisplayBrightness.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000005 /* DMBDisplayBrightness.swift */; };
 		A10000000000000000000003 /* DMBBrightnessController.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000006 /* DMBBrightnessController.swift */; };
+		A10000000000000000000021 /* DMBSunsetLocationProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000022 /* DMBSunsetLocationProvider.swift */; };
 		A10000000000000000000011 /* DMBBrightnessCurveTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000010 /* DMBBrightnessCurveTests.swift */; };
 /* End PBXBuildFile section */
 
@@ -89,6 +90,7 @@
 		A10000000000000000000006 /* DMBBrightnessController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DMBBrightnessController.swift; sourceTree = "<group>"; };
 		A10000000000000000000010 /* DMBBrightnessCurveTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DMBBrightnessCurveTests.swift; sourceTree = "<group>"; };
 		A10000000000000000000013 /* DarkModeBuddyCoreTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = DarkModeBuddyCoreTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		A10000000000000000000022 /* DMBSunsetLocationProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DMBSunsetLocationProvider.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -218,6 +220,7 @@
 			isa = PBXGroup;
 			children = (
 				F479413C25E5EBAE001BB982 /* DMBSystemAppearanceSwitcher.swift */,
+				A10000000000000000000022 /* DMBSunsetLocationProvider.swift */,
 			);
 			path = System;
 			sourceTree = "<group>";
@@ -426,6 +429,7 @@
 				A10000000000000000000001 /* DMBBrightnessCurve.swift in Sources */,
 				A10000000000000000000002 /* DMBDisplayBrightness.swift in Sources */,
 				A10000000000000000000003 /* DMBBrightnessController.swift in Sources */,
+				A10000000000000000000021 /* DMBSunsetLocationProvider.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

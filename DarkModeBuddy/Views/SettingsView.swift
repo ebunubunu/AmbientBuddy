@@ -12,6 +12,7 @@ struct SettingsView: View {
     @EnvironmentObject var reader: DMBAmbientLightSensorReader
     @EnvironmentObject var settings: DMBSettings
     @EnvironmentObject var brightness: DMBBrightnessController
+    @EnvironmentObject var sunsetLocationProvider: DMBSunsetLocationProvider
 
     private let darknessInterval: ClosedRange<Double> = 0...30000
 
@@ -65,7 +66,10 @@ struct SettingsView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .padding([.top, .bottom])
         .padding([.leading, .trailing], 22)
-        .onAppear { reader.activate() }
+        .onAppear {
+            reader.activate()
+            sunsetLocationProvider.refreshIfAuthorized()
+        }
         .onChange(of: settings.isDockIconHidden) { hidden in
             NSApp.setActivationPolicy(hidden ? .accessory : .regular)
         }
@@ -88,6 +92,32 @@ struct SettingsView: View {
                 "Change Theme Automatically",
                 isOn: $settings.isChangeSystemAppearanceBasedOnAmbientLightEnabled
             )
+
+            VStack(alignment: .leading, spacing: 6) {
+                Toggle("Lock Dark Theme After Sunset", isOn: $settings.isDarkThemeLockedAfterSunset)
+                    .disabled(!settings.isChangeSystemAppearanceBasedOnAmbientLightEnabled)
+                    .onChange(of: settings.isDarkThemeLockedAfterSunset) { enabled in
+                        if enabled { sunsetLocationProvider.requestCurrentLocation() }
+                    }
+
+                HStack(alignment: .firstTextBaseline) {
+                    Text("Current Location")
+                    Spacer()
+                    Text(sunsetLocationProvider.locationDescription)
+                        .font(.system(size: 11))
+                        .foregroundColor(Color(NSColor.secondaryLabelColor))
+                        .lineLimit(1)
+                    Button("Update") { sunsetLocationProvider.requestCurrentLocation() }
+                        .controlSize(.small)
+                }
+
+                Text("After local sunset, AmbientBuddy won't switch from Dark to Light until sunrise. It won't force Dark Mode at sunset.")
+                    .font(.system(size: 10))
+                    .foregroundColor(Color(NSColor.tertiaryLabelColor))
+                Text("Sunrise and sunset use the Mac's current time zone.")
+                    .font(.system(size: 10))
+                    .foregroundColor(Color(NSColor.tertiaryLabelColor))
+            }
             
             Group {
                 VStack(alignment: .leading, spacing: 2) {
@@ -411,6 +441,7 @@ struct ContentView_Previews: PreviewProvider {
             .frame(maxWidth: 385)
             .environmentObject(DMBAmbientLightSensorReader(frequency: .realtime))
             .environmentObject(DMBSettings(forPreview: true))
+            .environmentObject(DMBSunsetLocationProvider(settings: DMBSettings(forPreview: true)))
             .previewLayout(.sizeThatFits)
     }
 }

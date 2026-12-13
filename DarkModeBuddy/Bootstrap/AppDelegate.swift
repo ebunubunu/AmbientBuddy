@@ -18,6 +18,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     
     let settings = DMBSettings()
     let sensorReader = DMBAmbientLightSensorReader(frequency: .fast)
+    lazy var sunsetLocationProvider = DMBSunsetLocationProvider(settings: settings)
 
     lazy var switcher: DMBSystemAppearanceSwitcher = {
         DMBSystemAppearanceSwitcher(settings: settings, reader: sensorReader)
@@ -46,6 +47,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         
         switcher.activate()
         brightnessController.activate()
+        sunsetLocationProvider.refreshIfAuthorized()
         
         NSWorkspace.shared.notificationCenter.addObserver(
             self,
@@ -99,6 +101,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             .environmentObject(sensorReader)
             .environmentObject(settings)
             .environmentObject(brightnessController)
+            .environmentObject(sunsetLocationProvider)
         
         window.contentView = NSHostingView(rootView: view)
         

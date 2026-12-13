@@ -8,6 +8,16 @@
 import Foundation
 import SwiftUI
 
+public struct DMBLocationCoordinate: Codable, Equatable {
+    public let latitude: Double
+    public let longitude: Double
+
+    public init(latitude: Double, longitude: Double) {
+        self.latitude = latitude
+        self.longitude = longitude
+    }
+}
+
 public final class DMBSettings: ObservableObject {
     
     private struct Keys {
@@ -26,6 +36,8 @@ public final class DMBSettings: ObservableObject {
         static let hasCapturedBrightnessNormalLevel = "hasCapturedBrightnessNormalLevel"
         static let isDockIconHidden = "isDockIconHidden"
         static let brightnessAmbientResponseFactor = "brightnessAmbientResponseFactor"
+        static let isDarkThemeLockedAfterSunset = "isDarkThemeLockedAfterSunset"
+        static let sunsetLocation = "sunsetLocation"
         
         static let defaultDarknessThreshold: Double = {
             DMBAmbientLightSensor.hardwareUsesLegacySensor() ? 20.0 : 52.0
@@ -63,7 +75,8 @@ public final class DMBSettings: ObservableObject {
             Keys.brightnessMinimumLevel: 0.30,
             Keys.brightnessCurveSteepness: 1.0,
             Keys.isDockIconHidden: true,
-            Keys.brightnessAmbientResponseFactor: 1.0
+            Keys.brightnessAmbientResponseFactor: 1.0,
+            Keys.isDarkThemeLockedAfterSunset: false
         ])
         
         self.isChangeSystemAppearanceBasedOnAmbientLightEnabled = defaults.bool(forKey: Keys.isChangeSystemAppearanceBasedOnAmbientLightEnabled)
@@ -78,6 +91,12 @@ public final class DMBSettings: ObservableObject {
         self.brightnessCurveSteepness = defaults.optionalDoubleValue(forKey: Keys.brightnessCurveSteepness) ?? 1.0
         self.isDockIconHidden = defaults.bool(forKey: Keys.isDockIconHidden)
         self.brightnessAmbientResponseFactor = defaults.optionalDoubleValue(forKey: Keys.brightnessAmbientResponseFactor) ?? 1.0
+        self.isDarkThemeLockedAfterSunset = defaults.bool(forKey: Keys.isDarkThemeLockedAfterSunset)
+        if let locationData = defaults.data(forKey: Keys.sunsetLocation) {
+            self.sunsetLocation = try? JSONDecoder().decode(DMBLocationCoordinate.self, from: locationData)
+        } else {
+            self.sunsetLocation = nil
+        }
         
         if isPreviewing {
             self.isLaunchAtLoginEnabled = false
@@ -167,6 +186,21 @@ public final class DMBSettings: ObservableObject {
 
     @Published public var isDockIconHidden: Bool {
         didSet { defaults.set(isDockIconHidden, forKey: Keys.isDockIconHidden) }
+    }
+
+    @Published public var isDarkThemeLockedAfterSunset: Bool {
+        didSet { defaults.set(isDarkThemeLockedAfterSunset, forKey: Keys.isDarkThemeLockedAfterSunset) }
+    }
+
+    @Published public var sunsetLocation: DMBLocationCoordinate? {
+        didSet {
+            guard let sunsetLocation,
+                  let data = try? JSONEncoder().encode(sunsetLocation) else {
+                defaults.removeObject(forKey: Keys.sunsetLocation)
+                return
+            }
+            defaults.set(data, forKey: Keys.sunsetLocation)
+        }
     }
 
     @Published public var brightnessNormalLevel: Double {

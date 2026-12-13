@@ -33,6 +33,7 @@ public final class DMBSystemAppearanceSwitcher: ObservableObject {
     let reader: DMBAmbientLightSensorReader
     
     private var cancellables = Set<AnyCancellable>()
+    private var sunriseTimer: Timer?
     
     public init(settings: DMBSettings,
                 reader: DMBAmbientLightSensorReader = DMBAmbientLightSensorReader(frequency: .fast))
@@ -53,15 +54,38 @@ public final class DMBSystemAppearanceSwitcher: ObservableObject {
         settings.$darknessThreshold.sink { [weak self] _ in
             self?.reset()
         }.store(in: &cancellables)
+
+        settings.$isDarkThemeLockedAfterSunset
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in
+                self?.reset()
+                self?.scheduleNextSunriseCheck()
+            }
+            .store(in: &cancellables)
+
+        settings.$sunsetLocation
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in
+                self?.reset()
+                self?.scheduleNextSunriseCheck()
+            }
+            .store(in: &cancellables)
+
+        settings.$isChangeSystemAppearanceBasedOnAmbientLightEnabled
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in self?.scheduleNextSunriseCheck() }
+            .store(in: &cancellables)
         
         setupUpdateAppearanceOnWake()
         
         reader.activate()
+        scheduleNextSunriseCheck()
     }
     
     private func setupUpdateAppearanceOnWake() {
         NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
             DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
+                self?.scheduleNextSunriseCheck()
                 self?.attemptAppearanceChangeOnWake()
             }
         }
@@ -130,6 +154,12 @@ public final class DMBSystemAppearanceSwitcher: ObservableObject {
             }
             newAppearance = .light
         }
+
+        if newAppearance == .light && isSunsetLockActive {
+            cancelScheduledApperanceChange()
+            candidateAppearance = nil
+            return
+        }
         
         guard newAppearance != candidateAppearance else { return }
         candidateAppearance = newAppearance
@@ -153,6 +183,12 @@ public final class DMBSystemAppearanceSwitcher: ObservableObject {
     
     private func changeSystemAppearance(to newAppearance: Appearance) {
         guard newAppearance != .current else { return }
+
+        if newAppearance == .light && isSunsetLockActive {
+            candidateAppearance = nil
+            os_log("Keeping Dark Mode active until sunrise", log: log, type: .debug)
+            return
+        }
         
         if settings.isDisableAppearanceChangeInClamshellModeEnabled {
             guard !ClamshellStateChecker.isClamshellClosed() else {
@@ -169,6 +205,41 @@ public final class DMBSystemAppearanceSwitcher: ObservableObject {
         }
         
         SLSSetAppearanceThemeLegacy(newAppearance.rawValue)
+    }
+
+    private var isSunsetLockActive: Bool {
+        guard settings.isChangeSystemAppearanceBasedOnAmbientLightEnabled,
+              settings.isDarkThemeLockedAfterSunset,
+              let location = settings.sunsetLocation else { return false }
+        return DMBSunsetCalculator.isAfterSunset(latitude: location.latitude,
+                                                longitude: location.longitude)
+    }
+
+    private func scheduleNextSunriseCheck() {
+        sunriseTimer?.invalidate()
+        sunriseTimer = nil
+
+        guard settings.isDarkThemeLockedAfterSunset,
+              let location = settings.sunsetLocation,
+              let sunrise = DMBSunsetCalculator.nextSunrise(after: Date(),
+                                                            latitude: location.latitude,
+                                                            longitude: location.longitude) else { return }
+
+        let interval = max(1, sunrise.timeIntervalSinceNow)
+        let timer = Timer.scheduledTimer(withTimeInterval: interval, repeats: false) { [weak self] _ in
+            guard let self else { return }
+            self.sunriseTimer = nil
+            self.cancelScheduledApperanceChange()
+            self.candidateAppearance = nil
+            self.reader.update()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in
+                guard let self, self.settings.isDarkThemeLockedAfterSunset else { return }
+                self.evaluateAmbientLight(with: self.reader.ambientLightValue)
+                self.scheduleNextSunriseCheck()
+            }
+        }
+        timer.tolerance = min(5, interval * 0.01)
+        sunriseTimer = timer
     }
     
 }
