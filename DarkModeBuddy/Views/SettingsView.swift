@@ -185,6 +185,7 @@ struct SettingsView: View {
 
             brightnessControls
         }
+        .padding(.trailing, 18)
         }
     }
 
