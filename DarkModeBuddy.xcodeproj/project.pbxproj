@@ -58,7 +58,7 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
-		F479410625E5EA5A001BB982 /* DarkModeBuddy Brightness.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "DarkModeBuddy Brightness.app"; sourceTree = BUILT_PRODUCTS_DIR; };
+		F479410625E5EA5A001BB982 /* AmbientBuddy.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "AmbientBuddy.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 		F479410925E5EA5A001BB982 /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
 		F479410B25E5EA5A001BB982 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		F479410D25E5EA5B001BB982 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
@@ -129,7 +129,7 @@
 		F479410725E5EA5A001BB982 /* Products */ = {
 			isa = PBXGroup;
 			children = (
-				F479410625E5EA5A001BB982 /* DarkModeBuddy.app */,
+				F479410625E5EA5A001BB982 /* AmbientBuddy.app */,
 				F479412125E5EA85001BB982 /* DarkModeBuddyCore.framework */,
 				A10000000000000000000013 /* DarkModeBuddyCoreTests.xctest */,
 			);
@@ -310,8 +310,8 @@
 				F479412725E5EA85001BB982 /* PBXTargetDependency */,
 			);
 			name = DarkModeBuddy;
-			productName = "DarkModeBuddy Brightness";
-			productReference = F479410625E5EA5A001BB982 /* DarkModeBuddy Brightness.app */;
+			productName = AmbientBuddy;
+			productReference = F479410625E5EA5A001BB982 /* AmbientBuddy.app */;
 			productType = "com.apple.product-type.application";
 		};
 		F479412025E5EA85001BB982 /* DarkModeBuddyCore */ = {
@@ -592,7 +592,7 @@
 				);
 				MACOSX_DEPLOYMENT_TARGET = 12.0;
 				PRODUCT_BUNDLE_IDENTIFIER = "$(DMB_BUNDLE_ID_PREFIX)DarkModeBuddyBrightness";
-				PRODUCT_NAME = "DarkModeBuddy Brightness";
+				PRODUCT_NAME = AmbientBuddy;
 				SWIFT_VERSION = 5.0;
 			};
 			name = Debug;
@@ -622,7 +622,7 @@
 				);
 				MACOSX_DEPLOYMENT_TARGET = 12.0;
 				PRODUCT_BUNDLE_IDENTIFIER = "$(DMB_BUNDLE_ID_PREFIX)DarkModeBuddyBrightness";
-				PRODUCT_NAME = "DarkModeBuddy Brightness";
+				PRODUCT_NAME = AmbientBuddy;
 				SWIFT_VERSION = 5.0;
 			};
 			name = Release;

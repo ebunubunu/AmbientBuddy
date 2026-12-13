@@ -90,7 +90,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         window.center()
         window.setFrameAutosaveName("Settings")
         window.titlebarAppearsTransparent = true
-        window.title = "DarkModeBuddy Brightness Settings"
+        window.title = "AmbientBuddy Settings"
         window.isMovableByWindowBackground = true
         window.delegate = self
         window.isReleasedWhenClosed = false
@@ -111,9 +111,9 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     private func configureStatusItem() {
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         if let button = item.button {
-            button.image = NSImage(systemSymbolName: "circle.lefthalf.filled", accessibilityDescription: "DarkModeBuddy Brightness")
+            button.image = NSImage(systemSymbolName: "circle.lefthalf.filled", accessibilityDescription: "AmbientBuddy")
             if button.image == nil { button.title = "◐" }
-            button.toolTip = "DarkModeBuddy Brightness"
+            button.toolTip = "AmbientBuddy"
         }
 
         let menu = NSMenu()
@@ -127,7 +127,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         menu.addItem(.separator())
         menu.addItem(NSMenuItem(title: "Open Settings", action: #selector(showSettingsWindow(_:)), keyEquivalent: ","))
         menu.addItem(.separator())
-        menu.addItem(NSMenuItem(title: "Quit DarkBuddy", action: #selector(terminate(_:)), keyEquivalent: "q"))
+        menu.addItem(NSMenuItem(title: "Quit AmbientBuddy", action: #selector(terminate(_:)), keyEquivalent: "q"))
         for menuItem in menu.items where menuItem.action != nil { menuItem.target = self }
         item.menu = menu
         statusItem = item
@@ -192,9 +192,9 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         guard !shouldSkipTerminationConfirmation else { return .terminateNow }
 
         let alert = NSAlert()
-        alert.messageText = "Quit DarkModeBuddy Brightness?"
-        alert.informativeText = "If you quit DarkModeBuddy Brightness, it won't be able to monitor ambient light or adjust the system theme and display brightness. Would you like to hide it instead?"
-        alert.addButton(withTitle: "Hide DarkBuddy")
+        alert.messageText = "Quit AmbientBuddy?"
+        alert.informativeText = "If you quit AmbientBuddy, it won't be able to monitor ambient light or adjust the system theme and display brightness. Would you like to hide it instead?"
+        alert.addButton(withTitle: "Hide AmbientBuddy")
         alert.addButton(withTitle: "Quit")
 
         let result = alert.runModal()
