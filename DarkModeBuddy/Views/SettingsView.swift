@@ -87,7 +87,7 @@ struct SettingsView: View {
                 settingsControlsContent
             } else {
                 ScrollView { settingsControlsContent }
-                    .padding(.trailing, -7)
+                    .padding(.trailing, -22)
             }
         }
     }
@@ -201,11 +201,13 @@ struct SettingsView: View {
 
             brightnessControls
         }
-        .padding(.trailing, isScreenshotMode ? 0 : 9)
+        .padding(.trailing, isScreenshotMode ? 0 : 24)
         .background {
             if !isScreenshotMode {
-                SettingsScrollerOffset(points: 10)
-                    .frame(width: 0, height: 0)
+                SettingsScrollerOffset()
+                    .frame(width: 1, height: 1)
+                    .opacity(0)
+                    .allowsHitTesting(false)
             }
         }
     }
@@ -296,16 +298,15 @@ struct SettingsView: View {
 }
 
 private struct SettingsScrollerOffset: NSViewRepresentable {
-    let points: CGFloat
-
     final class Coordinator {
         weak var scrollView: NSScrollView?
-        var originalInsets: NSEdgeInsets?
+        weak var scroller: NSScroller?
+        var standardScrollerWidth: CGFloat?
     }
 
     func makeCoordinator() -> Coordinator { Coordinator() }
 
-    func makeNSView(context: Context) -> NSView { NSView(frame: .zero) }
+    func makeNSView(context: Context) -> NSView { NSView(frame: NSRect(x: 0, y: 0, width: 1, height: 1)) }
 
     func updateNSView(_ probe: NSView, context: Context) {
         let coordinator = context.coordinator
@@ -315,25 +316,36 @@ private struct SettingsScrollerOffset: NSViewRepresentable {
                 ancestor = view.superview
             }
             guard let scrollView = ancestor as? NSScrollView else { return }
-
-            if coordinator.scrollView !== scrollView {
-                coordinator.scrollView = scrollView
-                coordinator.originalInsets = scrollView.scrollerInsets
-            }
-            guard var insets = coordinator.originalInsets else { return }
-            insets.right -= points
-            guard abs(scrollView.scrollerInsets.right - insets.right) > 0.1 else { return }
-            scrollView.scrollerInsets = insets
             scrollView.tile()
+
+            guard let scroller = scrollView.verticalScroller else { return }
+            if coordinator.scrollView !== scrollView || coordinator.scroller !== scroller {
+                coordinator.scrollView = scrollView
+                coordinator.scroller = scroller
+                coordinator.standardScrollerWidth = scroller.frame.width
+            }
+            guard let standardWidth = coordinator.standardScrollerWidth else { return }
+
+            guard let windowContentView = scrollView.window?.contentView else { return }
+            let windowRight = scrollView.convert(NSPoint(x: windowContentView.bounds.maxX, y: 0),
+                                                 from: windowContentView).x
+            let superview = scroller.superview ?? scrollView
+            let rightEdge = superview.convert(NSPoint(x: windowRight, y: 0), from: scrollView).x
+            var frame = scroller.frame
+            frame.size.width = standardWidth / 2
+            frame.origin.x = rightEdge - frame.width
+            guard abs(frame.minX - scroller.frame.minX) > 0.1 ||
+                    abs(frame.width - scroller.frame.width) > 0.1 else { return }
+            scroller.frame = frame
         }
     }
 
     static func dismantleNSView(_ probe: NSView, coordinator: Coordinator) {
-        guard let scrollView = coordinator.scrollView,
-              let originalInsets = coordinator.originalInsets else { return }
-        scrollView.scrollerInsets = originalInsets
-        scrollView.tile()
+        coordinator.scroller = nil
+        coordinator.scrollView = nil
+        coordinator.standardScrollerWidth = nil
     }
+
 }
 
 private struct BrightnessCurveGraph: View {
