@@ -20,7 +20,7 @@ A pristine upstream worktree builds successfully when the deployment target is o
 xcodebuild -quiet -project DarkModeBuddy.xcodeproj -scheme DarkModeBuddy -configuration Debug -destination 'platform=macOS,arch=arm64' -derivedDataPath ./build/DerivedData CODE_SIGNING_ALLOWED=NO MACOSX_DEPLOYMENT_TARGET=12.0 build
 ```
 
-The build completed with one deprecation warning for `kIOMasterPortDefault`. The upstream app was not launched during baseline verification.
+The build completed with one deprecation warning for `kIOMasterPortDefault`. The upstream executable launched and remained running for a two-second smoke check, then that temporary process was stopped before the appearance persistence timer could fire.
 
 ## Fork build and tests
 
