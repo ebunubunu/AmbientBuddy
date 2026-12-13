@@ -14,6 +14,12 @@ struct SettingsView: View {
     @EnvironmentObject var brightness: DMBBrightnessController
     @EnvironmentObject var sunsetLocationProvider: DMBSunsetLocationProvider
 
+    let isScreenshotMode: Bool
+
+    init(isScreenshotMode: Bool = false) {
+        self.isScreenshotMode = isScreenshotMode
+    }
+
     private let darknessInterval: ClosedRange<Double> = 0...30000
 
     // Slider geometry: 80% of the track covers 0...6000 (fine control over the
@@ -63,7 +69,7 @@ struct SettingsView: View {
                 UnsupportedMacView()
             }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .frame(maxWidth: .infinity, maxHeight: isScreenshotMode ? nil : .infinity)
         .padding([.top, .bottom])
         .padding([.leading, .trailing], 22)
         .onAppear {
@@ -76,7 +82,17 @@ struct SettingsView: View {
     }
     
     private var settingsControls: some View {
-        ScrollView {
+        Group {
+            if isScreenshotMode {
+                settingsControlsContent
+            } else {
+                ScrollView { settingsControlsContent }
+                    .padding(.trailing, -7)
+            }
+        }
+    }
+
+    private var settingsControlsContent: some View {
         VStack(alignment: .leading, spacing: 22) {
             Toggle(
                 "Launch at Login",
@@ -185,8 +201,7 @@ struct SettingsView: View {
 
             brightnessControls
         }
-        .padding(.trailing, 18)
-        }
+        .padding(.trailing, isScreenshotMode ? 0 : 9)
     }
 
     private var brightnessControls: some View {

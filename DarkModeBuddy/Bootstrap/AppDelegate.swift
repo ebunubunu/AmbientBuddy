@@ -15,6 +15,11 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
     var window: NSWindow!
     private var statusItem: NSStatusItem?
+    private var screenshotShortcutMonitor: Any?
+
+    private var isSettingsScreenshotMode: Bool {
+        ProcessInfo.processInfo.arguments.contains("--settings-screenshot")
+    }
     
     let settings = DMBSettings()
     let sensorReader = DMBAmbientLightSensorReader(frequency: .fast)
@@ -40,7 +45,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         #endif
         applyDockIconVisibility()
         configureStatusItem()
-        if shouldShowUI {
+        if shouldShowUI || isSettingsScreenshotMode {
             settings.hasLaunchedAppBefore = true
             showSettingsWindow(nil)
         }
@@ -90,23 +95,36 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             styleMask: [.titled, .closable, .miniaturizable, .fullSizeContentView],
             backing: .buffered, defer: false)
         window.center()
-        window.setFrameAutosaveName("Settings")
+        if !isSettingsScreenshotMode {
+            window.setFrameAutosaveName("Settings")
+        }
         window.titlebarAppearsTransparent = true
         window.title = "AmbientBuddy Settings"
         window.isMovableByWindowBackground = true
         window.delegate = self
         window.isReleasedWhenClosed = false
         
-        let view = SettingsView()
+        let view = SettingsView(isScreenshotMode: isSettingsScreenshotMode)
             .environmentObject(sensorReader)
             .environmentObject(settings)
             .environmentObject(brightnessController)
             .environmentObject(sunsetLocationProvider)
         
-        window.contentView = NSHostingView(rootView: view)
+        let hostingView = NSHostingView(rootView: view)
+        window.contentView = hostingView
+        if isSettingsScreenshotMode {
+            configureScreenshotWindow(window, hostingView: hostingView)
+            installScreenshotShortcut()
+        }
         
         window.makeKeyAndOrderFront(nil)
-        window.center()
+        if isSettingsScreenshotMode, let screen = window.screen ?? NSScreen.main {
+            let visibleFrame = screen.visibleFrame
+            window.setFrameOrigin(NSPoint(x: visibleFrame.midX - window.frame.width / 2,
+                                          y: visibleFrame.maxY - window.frame.height))
+        } else {
+            window.center()
+        }
         
         NSApp.activate(ignoringOtherApps: true)
     }
@@ -128,12 +146,63 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         menu.addItem(NSMenuItem(title: "Adjust Brightness Based on Ambient Light", action: #selector(toggleAmbientBrightness(_:)), keyEquivalent: ""))
         menu.items.last?.tag = 3
         menu.addItem(.separator())
-        menu.addItem(NSMenuItem(title: "Open Settings", action: #selector(showSettingsWindow(_:)), keyEquivalent: ","))
+        menu.addItem(NSMenuItem(title: "Open Settings", action: #selector(showSettingsWindow(_:)), keyEquivalent: ""))
         menu.addItem(.separator())
-        menu.addItem(NSMenuItem(title: "Quit AmbientBuddy", action: #selector(terminate(_:)), keyEquivalent: "q"))
+        menu.addItem(NSMenuItem(title: "Quit AmbientBuddy", action: #selector(terminate(_:)), keyEquivalent: ""))
         for menuItem in menu.items where menuItem.action != nil { menuItem.target = self }
         item.menu = menu
         statusItem = item
+    }
+
+    private func configureScreenshotWindow(_ window: NSWindow, hostingView: NSHostingView<some View>) {
+        hostingView.frame = NSRect(x: 0, y: 0, width: 420, height: 1200)
+        hostingView.layoutSubtreeIfNeeded()
+        let fullHeight = max(650, ceil(hostingView.fittingSize.height))
+        window.setContentSize(NSSize(width: 420, height: fullHeight))
+        hostingView.frame = NSRect(x: 0, y: 0, width: 420, height: fullHeight)
+        hostingView.layoutSubtreeIfNeeded()
+    }
+
+    private func installScreenshotShortcut() {
+        guard screenshotShortcutMonitor == nil else { return }
+        screenshotShortcutMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+            let modifiers = event.modifierFlags.intersection([.command, .shift])
+            guard modifiers == [.command, .shift],
+                  event.charactersIgnoringModifiers?.lowercased() == "s" else { return event }
+            self?.captureSettingsScreenshot()
+            return nil
+        }
+    }
+
+    private func captureSettingsScreenshot() {
+        guard let contentView = window.contentView else { return }
+        let captureView = contentView.superview ?? contentView
+        captureView.layoutSubtreeIfNeeded()
+        let bounds = captureView.bounds
+        guard bounds.width > 0, bounds.height > 0,
+              let bitmap = captureView.bitmapImageRepForCachingDisplay(in: bounds) else { return }
+        captureView.cacheDisplay(in: bounds, to: bitmap)
+        guard let pngData = bitmap.representation(using: .png, properties: [:]) else { return }
+
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyy-MM-dd-HHmmss"
+        let fileName = "AmbientBuddy-Settings-\(formatter.string(from: Date())).png"
+        let downloadsURL = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first
+            ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Downloads", isDirectory: true)
+        let fileURL = downloadsURL.appendingPathComponent(fileName)
+
+        do {
+            try pngData.write(to: fileURL, options: .atomic)
+            let alert = NSAlert()
+            alert.messageText = "Settings screenshot saved"
+            alert.informativeText = fileURL.path
+            alert.addButton(withTitle: "OK")
+            alert.runModal()
+        } catch {
+            let alert = NSAlert(error: error)
+            alert.runModal()
+        }
     }
 
     private func applyDockIconVisibility() {
