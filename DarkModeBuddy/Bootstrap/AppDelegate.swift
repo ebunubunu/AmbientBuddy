@@ -126,6 +126,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         menu.items.last?.tag = 3
         menu.addItem(.separator())
         menu.addItem(NSMenuItem(title: "Open Settings", action: #selector(showSettingsWindow(_:)), keyEquivalent: ","))
+        menu.addItem(.separator())
+        menu.addItem(NSMenuItem(title: "Quit DarkBuddy", action: #selector(terminate(_:)), keyEquivalent: "q"))
         for menuItem in menu.items where menuItem.action != nil { menuItem.target = self }
         item.menu = menu
         statusItem = item
@@ -190,9 +192,9 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         guard !shouldSkipTerminationConfirmation else { return .terminateNow }
 
         let alert = NSAlert()
-        alert.messageText = "Quit DarkModeBuddy?"
-        alert.informativeText = "If you quit DarkModeBuddy, it won't be able to monitor your ambient light level and change the system theme automatically. Would you like to hide DarkModeBuddy instead?"
-        alert.addButton(withTitle: "Hide DarkModeBuddy")
+        alert.messageText = "Quit DarkModeBuddy Brightness?"
+        alert.informativeText = "If you quit DarkModeBuddy Brightness, it won't be able to monitor ambient light or adjust the system theme and display brightness. Would you like to hide it instead?"
+        alert.addButton(withTitle: "Hide DarkBuddy")
         alert.addButton(withTitle: "Quit")
 
         let result = alert.runModal()

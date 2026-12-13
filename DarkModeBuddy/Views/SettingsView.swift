@@ -173,6 +173,21 @@ struct SettingsView: View {
                     HStack { Text("Gentle"); Spacer(); Text("Aggressive") }
                         .font(.system(size: 10)).foregroundColor(Color(NSColor.secondaryLabelColor))
                 }
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack {
+                        Text("Ambient Response Factor")
+                        Spacer()
+                        Text("\(settings.brightnessAmbientResponseFactor, specifier: "%.2f")×")
+                            .monospacedDigit()
+                    }
+                    Slider(value: $settings.brightnessAmbientResponseFactor,
+                           in: DMBBrightnessCurve.ambientResponseFactorRange,
+                           step: 0.05)
+                    HStack { Text("Darker room needed"); Spacer(); Text("Dims sooner") }
+                        .font(.system(size: 10)).foregroundColor(Color(NSColor.secondaryLabelColor))
+                    Text("Lower factors shift the same brightness levels into darker conditions.")
+                        .font(.system(size: 10)).foregroundColor(Color(NSColor.tertiaryLabelColor))
+                }
             }
             .disabled(!settings.isAdjustBrightnessBasedOnAmbientLightEnabled || !brightness.isAvailable)
 
@@ -196,6 +211,7 @@ struct SettingsView: View {
                                  normal: settings.brightnessNormalLevel,
                                  minimum: settings.brightnessMinimumLevel,
                                  steepness: settings.brightnessCurveSteepness,
+                                 ambientResponseFactor: settings.brightnessAmbientResponseFactor,
                                  ambient: brightness.smoothedAmbient)
                 .frame(height: 184)
 
@@ -232,6 +248,7 @@ private struct BrightnessCurveGraph: View {
     let normal: Double
     let minimum: Double
     let steepness: Double
+    let ambientResponseFactor: Double
     let ambient: Double
 
     var body: some View {
@@ -258,8 +275,8 @@ private struct BrightnessCurveGraph: View {
                 let top: CGFloat = 7
                 let bottom: CGFloat = 18
                 let plot = CGRect(x: left, y: top, width: max(1, size.width - left - right), height: max(1, size.height - top - bottom))
-                let xMin = max(threshold * 0.1, 0.001)
-                let xMax = max(threshold * 3, xMin * 2)
+                let xMin = max(threshold * 0.02, 0.001)
+                let xMax = max(threshold * 4, xMin * 2)
                 func x(_ value: Double) -> CGFloat {
                     let fraction = min(max((log(max(value, xMin)) - log(xMin)) / (log(xMax) - log(xMin)), 0), 1)
                     return plot.minX + CGFloat(fraction) * plot.width
@@ -276,7 +293,9 @@ private struct BrightnessCurveGraph: View {
                                  at: CGPoint(x: left - 6, y: lineY), anchor: .trailing)
                 }
 
-                for anchor in [threshold, threshold * 1.6] where anchor > 0 {
+                for anchor in [threshold * 0.2 * ambientResponseFactor,
+                               threshold,
+                               threshold * 1.6 * ambientResponseFactor] where anchor > 0 {
                     var guide = Path()
                     guide.move(to: CGPoint(x: x(anchor), y: plot.minY))
                     guide.addLine(to: CGPoint(x: x(anchor), y: plot.maxY))
@@ -289,7 +308,8 @@ private struct BrightnessCurveGraph: View {
                     let fraction = Double(index) / 100
                     let sample = exp(log(xMin) + fraction * (log(xMax) - log(xMin)))
                     let response = DMBBrightnessCurve.targetBrightness(ambient: sample, threshold: threshold,
-                                                                        normal: normal, minimum: minimum, steepness: steepness)
+                                                                        normal: normal, minimum: minimum, steepness: steepness,
+                                                                        ambientResponseFactor: ambientResponseFactor)
                     let point = CGPoint(x: x(sample), y: y(response))
                     if index == 0 { curve.move(to: point) } else { curve.addLine(to: point) }
                 }
@@ -312,7 +332,8 @@ private struct BrightnessCurveGraph: View {
 
                 if ambient > 0 {
                     let response = DMBBrightnessCurve.targetBrightness(ambient: ambient, threshold: threshold,
-                                                                        normal: normal, minimum: minimum, steepness: steepness)
+                                                                        normal: normal, minimum: minimum, steepness: steepness,
+                                                                        ambientResponseFactor: ambientResponseFactor)
                     let marker = CGPoint(x: x(ambient), y: y(response))
                     var markerGuide = Path()
                     markerGuide.move(to: marker)
@@ -327,11 +348,11 @@ private struct BrightnessCurveGraph: View {
                                  with: .color(Color.accentColor))
                 }
 
-                context.draw(Text("0.1×T").font(.system(size: 8, weight: .medium)).foregroundColor(Color(NSColor.tertiaryLabelColor)),
+                context.draw(Text("0.02×T").font(.system(size: 8, weight: .medium)).foregroundColor(Color(NSColor.tertiaryLabelColor)),
                              at: CGPoint(x: plot.minX, y: size.height - 4), anchor: .leading)
                 context.draw(Text("T").font(.system(size: 8, weight: .medium)).foregroundColor(Color(NSColor.tertiaryLabelColor)),
                              at: CGPoint(x: x(max(threshold, xMin)), y: size.height - 4), anchor: .center)
-                context.draw(Text("3×T").font(.system(size: 8, weight: .medium)).foregroundColor(Color(NSColor.tertiaryLabelColor)),
+                context.draw(Text("4×T").font(.system(size: 8, weight: .medium)).foregroundColor(Color(NSColor.tertiaryLabelColor)),
                              at: CGPoint(x: plot.maxX, y: size.height - 4), anchor: .trailing)
             }
             .frame(height: 112)

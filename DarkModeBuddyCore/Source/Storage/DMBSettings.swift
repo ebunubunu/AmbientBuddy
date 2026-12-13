@@ -25,6 +25,7 @@ public final class DMBSettings: ObservableObject {
         static let brightnessCurveSteepness = "brightnessCurveSteepness"
         static let hasCapturedBrightnessNormalLevel = "hasCapturedBrightnessNormalLevel"
         static let isDockIconHidden = "isDockIconHidden"
+        static let brightnessAmbientResponseFactor = "brightnessAmbientResponseFactor"
         
         static let defaultDarknessThreshold: Double = {
             DMBAmbientLightSensor.hardwareUsesLegacySensor() ? 20.0 : 52.0
@@ -61,7 +62,8 @@ public final class DMBSettings: ObservableObject {
             Keys.brightnessNormalLevel: 0.7,
             Keys.brightnessMinimumLevel: 0.30,
             Keys.brightnessCurveSteepness: 1.0,
-            Keys.isDockIconHidden: true
+            Keys.isDockIconHidden: true,
+            Keys.brightnessAmbientResponseFactor: 1.0
         ])
         
         self.isChangeSystemAppearanceBasedOnAmbientLightEnabled = defaults.bool(forKey: Keys.isChangeSystemAppearanceBasedOnAmbientLightEnabled)
@@ -75,6 +77,7 @@ public final class DMBSettings: ObservableObject {
         self.brightnessMinimumLevel = defaults.optionalDoubleValue(forKey: Keys.brightnessMinimumLevel) ?? 0.30
         self.brightnessCurveSteepness = defaults.optionalDoubleValue(forKey: Keys.brightnessCurveSteepness) ?? 1.0
         self.isDockIconHidden = defaults.bool(forKey: Keys.isDockIconHidden)
+        self.brightnessAmbientResponseFactor = defaults.optionalDoubleValue(forKey: Keys.brightnessAmbientResponseFactor) ?? 1.0
         
         if isPreviewing {
             self.isLaunchAtLoginEnabled = false
@@ -187,6 +190,15 @@ public final class DMBSettings: ObservableObject {
         didSet { defaults.set(min(max(brightnessCurveSteepness, 0.5), 2.0), forKey: Keys.brightnessCurveSteepness) }
     }
 
+    @Published public var brightnessAmbientResponseFactor: Double {
+        didSet {
+            defaults.set(min(max(brightnessAmbientResponseFactor,
+                                 DMBBrightnessCurve.ambientResponseFactorRange.lowerBound),
+                             DMBBrightnessCurve.ambientResponseFactorRange.upperBound),
+                         forKey: Keys.brightnessAmbientResponseFactor)
+        }
+    }
+
     /// Captures the current display level once, when ambient brightness is first enabled.
     public func captureBrightnessNormalLevelIfNeeded(_ value: Double?) {
         guard !defaults.bool(forKey: Keys.hasCapturedBrightnessNormalLevel) else { return }
@@ -200,6 +212,7 @@ public final class DMBSettings: ObservableObject {
         brightnessNormalLevel = 0.7
         brightnessMinimumLevel = 0.30
         brightnessCurveSteepness = 1.0
+        brightnessAmbientResponseFactor = 1.0
         defaults.set(false, forKey: Keys.hasCapturedBrightnessNormalLevel)
     }
 

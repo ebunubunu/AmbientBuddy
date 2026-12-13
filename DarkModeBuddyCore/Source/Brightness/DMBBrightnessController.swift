@@ -55,6 +55,8 @@ public final class DMBBrightnessController: ObservableObject {
             .sink { [weak self] _ in self?.recalculateTarget(force: true) }.store(in: &cancellables)
         settings.$brightnessCurveSteepness.receive(on: RunLoop.main)
             .sink { [weak self] _ in self?.recalculateTarget(force: true) }.store(in: &cancellables)
+        settings.$brightnessAmbientResponseFactor.receive(on: RunLoop.main)
+            .sink { [weak self] _ in self?.recalculateTarget(force: true) }.store(in: &cancellables)
         setupWakeHandling()
         fadeTimer = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] _ in self?.fadeTick() }
         if settings.isAdjustBrightnessBasedOnAmbientLightEnabled { setEnabled(true) }
@@ -130,7 +132,8 @@ public final class DMBBrightnessController: ObservableObject {
             threshold: settings.darknessThreshold,
             normal: settings.brightnessNormalLevel,
             minimum: settings.brightnessMinimumLevel,
-            steepness: settings.brightnessCurveSteepness
+            steepness: settings.brightnessCurveSteepness,
+            ambientResponseFactor: settings.brightnessAmbientResponseFactor
         )
         guard force || abs(next - targetBrightness) >= 0.01 else { return }
         targetBrightness = next
@@ -144,7 +147,12 @@ public final class DMBBrightnessController: ObservableObject {
     private var normalizedUndershoot: Double {
         let threshold = settings.darknessThreshold
         guard threshold > 0, smoothedAmbient >= 0 else { return 0 }
-        return min(max(log((1.6 * threshold) / max(smoothedAmbient, 0.2 * threshold)) / log(8), 0), 1)
+        let factor = min(max(settings.brightnessAmbientResponseFactor,
+                             DMBBrightnessCurve.ambientResponseFactorRange.lowerBound),
+                         DMBBrightnessCurve.ambientResponseFactorRange.upperBound)
+        let start = 1.6 * threshold * factor
+        let full = 0.2 * threshold * factor
+        return min(max(log(start / max(smoothedAmbient, full)) / log(start / full), 0), 1)
     }
 
     private func fadeTick() {
