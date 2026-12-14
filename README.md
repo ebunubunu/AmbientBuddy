@@ -29,7 +29,7 @@ Colour temperature is deliberately left to f.lux or Night Shift — AmbientBuddy
 
 ## Download
 
-Download the latest macOS build from [GitHub Releases](https://github.com/mo-tom/AmbientBuddy/releases/latest). Unzip the archive and move `AmbientBuddy.app` to Applications.
+Download the latest macOS build from [GitHub Releases](https://github.com/ebunubunu/AmbientBuddy/releases/latest). Unzip the archive and move `AmbientBuddy.app` to Applications.
 
 Initial builds are not signed with an Apple Developer ID or notarized. On first launch, macOS may block the app; in Finder, Control-click `AmbientBuddy.app`, choose **Open**, then confirm **Open**. AmbientBuddy uses undocumented macOS interfaces, so only run it if you trust the source.
 
