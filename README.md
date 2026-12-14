@@ -27,6 +27,12 @@ Colour temperature is deliberately left to f.lux or Night Shift — AmbientBuddy
 - **Menu bar controls:** Open Settings, toggle automatic theme or brightness control, pause/resume brightness control, launch at login, and quit.
 - **Dock visibility:** Optionally hide AmbientBuddy from the Dock and App Switcher; menu bar controls stay available.
 
+## Download
+
+Download the latest macOS build from [GitHub Releases](https://github.com/mo-tom/AmbientBuddy/releases/latest). Unzip the archive and move `AmbientBuddy.app` to Applications.
+
+Initial builds are not signed with an Apple Developer ID or notarized. On first launch, macOS may block the app; in Finder, Control-click `AmbientBuddy.app`, choose **Open**, then confirm **Open**. AmbientBuddy uses undocumented macOS interfaces, so only run it if you trust the source.
+
 ## Requirements and limitations
 
 - macOS 12 or later.
