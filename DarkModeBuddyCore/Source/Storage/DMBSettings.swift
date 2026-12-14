@@ -32,10 +32,14 @@ public final class DMBSettings: ObservableObject {
         static let isAdjustBrightnessBasedOnAmbientLightEnabled = "isAdjustBrightnessBasedOnAmbientLightEnabled"
         static let brightnessNormalLevel = "brightnessNormalLevel"
         static let brightnessMinimumLevel = "brightnessMinimumLevel"
-        static let brightnessCurveSteepness = "brightnessCurveSteepness"
+        static let legacyBrightnessCurveSteepness = "brightnessCurveSteepness"
+        static let brightnessResponseShape = "brightnessResponseShape"
         static let hasCapturedBrightnessNormalLevel = "hasCapturedBrightnessNormalLevel"
         static let isDockIconHidden = "isDockIconHidden"
-        static let brightnessAmbientResponseFactor = "brightnessAmbientResponseFactor"
+        static let legacyBrightnessAmbientResponseFactor = "brightnessAmbientResponseFactor"
+        static let intermediateBrightnessDarkEndpointScale = "brightnessDarkEndpointScale"
+        static let brightnessTransitionCenterScale = "brightnessTransitionCenterScale"
+        static let brightnessTransitionRange = "brightnessTransitionRange"
         static let isDarkThemeLockedAfterSunset = "isDarkThemeLockedAfterSunset"
         static let sunsetLocation = "sunsetLocation"
         
@@ -73,9 +77,9 @@ public final class DMBSettings: ObservableObject {
             Keys.isAdjustBrightnessBasedOnAmbientLightEnabled: false,
             Keys.brightnessNormalLevel: 0.7,
             Keys.brightnessMinimumLevel: 0.30,
-            Keys.brightnessCurveSteepness: 1.0,
+            Keys.legacyBrightnessCurveSteepness: 1.0,
             Keys.isDockIconHidden: true,
-            Keys.brightnessAmbientResponseFactor: 1.0,
+            Keys.brightnessTransitionRange: 1.0,
             Keys.isDarkThemeLockedAfterSunset: false
         ])
         
@@ -88,9 +92,30 @@ public final class DMBSettings: ObservableObject {
         self.isAdjustBrightnessBasedOnAmbientLightEnabled = defaults.bool(forKey: Keys.isAdjustBrightnessBasedOnAmbientLightEnabled)
         self.brightnessNormalLevel = defaults.optionalDoubleValue(forKey: Keys.brightnessNormalLevel) ?? 0.7
         self.brightnessMinimumLevel = defaults.optionalDoubleValue(forKey: Keys.brightnessMinimumLevel) ?? 0.30
-        self.brightnessCurveSteepness = defaults.optionalDoubleValue(forKey: Keys.brightnessCurveSteepness) ?? 1.0
+        let migratedResponseShape = defaults.optionalDoubleValue(forKey: Keys.brightnessResponseShape) ?? {
+            let legacyValue = min(max(defaults.optionalDoubleValue(forKey: Keys.legacyBrightnessCurveSteepness) ?? 1.0,
+                                      0.5), 2.0)
+            return legacyValue <= 1 ? (legacyValue - 1) / 0.5 : legacyValue - 1
+        }()
+        let responseShape = min(max(migratedResponseShape, DMBBrightnessCurve.responseShapeRange.lowerBound),
+                                DMBBrightnessCurve.responseShapeRange.upperBound)
+        self.brightnessResponseShape = responseShape
+        if defaults.object(forKey: Keys.brightnessResponseShape) == nil {
+            defaults.set(responseShape, forKey: Keys.brightnessResponseShape)
+        }
         self.isDockIconHidden = defaults.bool(forKey: Keys.isDockIconHidden)
-        self.brightnessAmbientResponseFactor = defaults.optionalDoubleValue(forKey: Keys.brightnessAmbientResponseFactor) ?? 1.0
+        let migratedTransitionCenterScale = defaults.optionalDoubleValue(forKey: Keys.brightnessTransitionCenterScale)
+            ?? defaults.optionalDoubleValue(forKey: Keys.intermediateBrightnessDarkEndpointScale)
+            ?? defaults.optionalDoubleValue(forKey: Keys.legacyBrightnessAmbientResponseFactor)
+            ?? 1.0
+        let transitionCenterScale = min(max(migratedTransitionCenterScale,
+                                            DMBBrightnessCurve.transitionCenterScaleRange.lowerBound),
+                                        DMBBrightnessCurve.transitionCenterScaleRange.upperBound)
+        self.brightnessTransitionCenterScale = transitionCenterScale
+        self.brightnessTransitionRange = defaults.optionalDoubleValue(forKey: Keys.brightnessTransitionRange) ?? 1.0
+        if defaults.object(forKey: Keys.brightnessTransitionCenterScale) == nil {
+            defaults.set(transitionCenterScale, forKey: Keys.brightnessTransitionCenterScale)
+        }
         self.isDarkThemeLockedAfterSunset = defaults.bool(forKey: Keys.isDarkThemeLockedAfterSunset)
         if let locationData = defaults.data(forKey: Keys.sunsetLocation) {
             self.sunsetLocation = try? JSONDecoder().decode(DMBLocationCoordinate.self, from: locationData)
@@ -220,16 +245,30 @@ public final class DMBSettings: ObservableObject {
         }
     }
 
-    @Published public var brightnessCurveSteepness: Double {
-        didSet { defaults.set(min(max(brightnessCurveSteepness, 0.5), 2.0), forKey: Keys.brightnessCurveSteepness) }
+    @Published public var brightnessResponseShape: Double {
+        didSet {
+            defaults.set(min(max(brightnessResponseShape,
+                                 DMBBrightnessCurve.responseShapeRange.lowerBound),
+                             DMBBrightnessCurve.responseShapeRange.upperBound),
+                         forKey: Keys.brightnessResponseShape)
+        }
     }
 
-    @Published public var brightnessAmbientResponseFactor: Double {
+    @Published public private(set) var brightnessTransitionCenterScale: Double {
         didSet {
-            defaults.set(min(max(brightnessAmbientResponseFactor,
-                                 DMBBrightnessCurve.ambientResponseFactorRange.lowerBound),
-                             DMBBrightnessCurve.ambientResponseFactorRange.upperBound),
-                         forKey: Keys.brightnessAmbientResponseFactor)
+            defaults.set(min(max(brightnessTransitionCenterScale,
+                                 DMBBrightnessCurve.transitionCenterScaleRange.lowerBound),
+                             DMBBrightnessCurve.transitionCenterScaleRange.upperBound),
+                         forKey: Keys.brightnessTransitionCenterScale)
+        }
+    }
+
+    @Published public var brightnessTransitionRange: Double {
+        didSet {
+            defaults.set(min(max(brightnessTransitionRange,
+                                 DMBBrightnessCurve.transitionRangeMultiplierRange.lowerBound),
+                             DMBBrightnessCurve.transitionRangeMultiplierRange.upperBound),
+                         forKey: Keys.brightnessTransitionRange)
         }
     }
 
@@ -245,8 +284,9 @@ public final class DMBSettings: ObservableObject {
         isAdjustBrightnessBasedOnAmbientLightEnabled = false
         brightnessNormalLevel = 0.7
         brightnessMinimumLevel = 0.30
-        brightnessCurveSteepness = 1.0
-        brightnessAmbientResponseFactor = 1.0
+        brightnessResponseShape = 0
+        brightnessTransitionCenterScale = 1.0
+        brightnessTransitionRange = 1.0
         defaults.set(false, forKey: Keys.hasCapturedBrightnessNormalLevel)
     }
 

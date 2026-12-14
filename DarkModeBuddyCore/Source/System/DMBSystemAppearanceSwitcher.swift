@@ -34,6 +34,8 @@ public final class DMBSystemAppearanceSwitcher: ObservableObject {
     
     private var cancellables = Set<AnyCancellable>()
     private var sunriseTimer: Timer?
+    private var isScreenAsleep = false
+    private var screenStateChangeGeneration = 0
     
     public init(settings: DMBSettings,
                 reader: DMBAmbientLightSensorReader = DMBAmbientLightSensorReader(frequency: .fast))
@@ -77,6 +79,7 @@ public final class DMBSystemAppearanceSwitcher: ObservableObject {
             .store(in: &cancellables)
         
         setupUpdateAppearanceOnWake()
+        setupScreenSleepHandling()
         
         reader.activate()
         scheduleNextSunriseCheck()
@@ -90,9 +93,43 @@ public final class DMBSystemAppearanceSwitcher: ObservableObject {
             }
         }
     }
+
+    private func setupScreenSleepHandling() {
+        let notificationCenter = NSWorkspace.shared.notificationCenter
+        notificationCenter.addObserver(forName: NSWorkspace.screensDidSleepNotification,
+                                       object: nil,
+                                       queue: .main) { [weak self] _ in
+            self?.screenDidSleep()
+        }
+        notificationCenter.addObserver(forName: NSWorkspace.screensDidWakeNotification,
+                                       object: nil,
+                                       queue: .main) { [weak self] _ in
+            self?.screenDidWake()
+        }
+    }
+
+    private func screenDidSleep() {
+        screenStateChangeGeneration += 1
+        isScreenAsleep = true
+        candidateAppearance = nil
+        cancelScheduledApperanceChange()
+        os_log("Pausing automatic appearance changes while screens are asleep", log: log, type: .debug)
+    }
+
+    private func screenDidWake() {
+        screenStateChangeGeneration += 1
+        let generation = screenStateChangeGeneration
+        // Give the ambient light sensor a moment to settle after the display turns on.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in
+            guard let self, self.screenStateChangeGeneration == generation else { return }
+            self.isScreenAsleep = false
+            self.reader.update()
+            self.evaluateAmbientLight(with: self.reader.ambientLightValue)
+        }
+    }
     
     private func attemptAppearanceChangeOnWake() {
-        guard settings.isImmediateChangeOnComputerWakeEnabled else { return }
+        guard !isScreenAsleep, settings.isImmediateChangeOnComputerWakeEnabled else { return }
         
         reader.update()
         
@@ -140,7 +177,7 @@ public final class DMBSystemAppearanceSwitcher: ObservableObject {
         os_log("%{public}@ %{public}.2f", log: log, type: .debug, #function, value)
         #endif
         
-        guard value != -1 else { return }
+        guard !isScreenAsleep, value != -1 else { return }
         
         let newAppearance: Appearance
         
@@ -182,6 +219,7 @@ public final class DMBSystemAppearanceSwitcher: ObservableObject {
     }
     
     private func changeSystemAppearance(to newAppearance: Appearance) {
+        guard !isScreenAsleep else { return }
         guard newAppearance != .current else { return }
 
         if newAppearance == .light && isSunsetLockActive {

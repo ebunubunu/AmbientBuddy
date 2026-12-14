@@ -23,9 +23,10 @@ public final class DMBAmbientLightSensorReader: ObservableObject {
     
     public var isSensorReady: Bool { sensor.isPresent }
     
-    @Published public var ambientLightValue: Double = 0
+    @Published public var ambientLightValue: Double = -1
     
     private var sensorObservation: NSKeyValueObservation?
+    private var isActive = false
     
     public init(frequency: UpdateFrequency = .fast, sensor: DMBAmbientLightSensor = DMBAmbientLightSensor()) {
         self.sensor = sensor
@@ -42,13 +43,15 @@ public final class DMBAmbientLightSensorReader: ObservableObject {
     
     public func activate() {
         os_log("%{public}@", log: log, type: .debug, #function)
-        
+        guard !isActive else { return }
+        isActive = true
         sensor.activate()
     }
     
     public func invalidate() {
         os_log("%{public}@", log: log, type: .debug, #function)
-        
+        guard isActive else { return }
+        isActive = false
         sensor.invalidate()
     }
     

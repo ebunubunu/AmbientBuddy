@@ -57,6 +57,13 @@ struct SettingsView: View {
         )
     }
 
+    private var brightnessResponseShapeBinding: Binding<Double> {
+        Binding(
+            get: { settings.brightnessResponseShape },
+            set: { value in settings.brightnessResponseShape = abs(value) < 0.02 ? 0 : value }
+        )
+    }
+
     @State private var isShowingDarknessValueOutOfBoundsAlert = false
     @State private var isEditingAmbientLightLevelManually = false
     @State private var editingAmbientLightManuallyTextFieldStore = ""
@@ -69,7 +76,9 @@ struct SettingsView: View {
                 UnsupportedMacView()
             }
         }
-        .frame(maxWidth: .infinity, maxHeight: isScreenshotMode ? nil : .infinity)
+        .frame(maxWidth: .infinity,
+               maxHeight: .infinity,
+               alignment: isScreenshotMode ? .topLeading : .center)
         .padding([.top, .bottom])
         .padding([.leading, .trailing], 22)
         .onAppear {
@@ -122,7 +131,8 @@ struct SettingsView: View {
                     Text(sunsetLocationProvider.locationDescription)
                         .font(.system(size: 11))
                         .foregroundColor(Color(NSColor.secondaryLabelColor))
-                        .lineLimit(1)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .multilineTextAlignment(.trailing)
                     Button("Update") { sunsetLocationProvider.requestCurrentLocation() }
                         .controlSize(.small)
                 }
@@ -130,18 +140,18 @@ struct SettingsView: View {
                 Text("After local sunset, AmbientBuddy won't switch from Dark to Light until sunrise. It won't force Dark Mode at sunset.")
                     .font(.system(size: 10))
                     .foregroundColor(Color(NSColor.tertiaryLabelColor))
+                    .fixedSize(horizontal: false, vertical: true)
                 Text("Sunrise and sunset use the Mac's current time zone.")
                     .font(.system(size: 10))
                     .foregroundColor(Color(NSColor.tertiaryLabelColor))
+                    .fixedSize(horizontal: false, vertical: true)
             }
             
             Group {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Go Dark When Ambient Light Falls Below:")
-                    
+                VStack(alignment: .leading, spacing: 6) {
                     HStack(alignment: .firstTextBaseline) {
-                        Slider(value: darknessThresholdSliderBinding, in: 0...1)
-                            .frame(maxWidth: 300)
+                        Text("Go Dark When Ambient Light Falls Below:")
+                        Spacer()
                         if isEditingAmbientLightLevelManually {
                             TextField("", text: $editingAmbientLightManuallyTextFieldStore, onCommit: {
                                 guard let newValue = Double(editingAmbientLightManuallyTextFieldStore),
@@ -153,40 +163,48 @@ struct SettingsView: View {
                                 settings.darknessThreshold = newValue
                                 isEditingAmbientLightLevelManually = false
                             })
-                            .frame(maxWidth: 40)
+                            .frame(width: 56)
                         } else {
                             Text("\(settings.darknessThreshold.formattedNoFractionDigits)")
                                 .font(.system(size: 12, weight: .medium).monospacedDigit())
                                 .onTapGesture(count: 2) {
-                                    self.editingAmbientLightManuallyTextFieldStore = "\(settings.darknessThreshold.formattedNoFractionDigits)"
+                                    editingAmbientLightManuallyTextFieldStore = "\(settings.darknessThreshold.formattedNoFractionDigits)"
                                     isEditingAmbientLightLevelManually = true
                                 }
                         }
                     }
-                    .alert(isPresented: $isShowingDarknessValueOutOfBoundsAlert) {
-                        Alert(title: Text("Error"),
-                              message: Text("The threshold value must be in the interval [\(darknessInterval.lowerBound.formattedNoFractionDigits), \(darknessInterval.upperBound.formattedNoFractionDigits)]"),
-                              dismissButton: .default(Text("OK")))
-                    }
+
+                    Slider(value: darknessThresholdSliderBinding, in: 0...1)
+                        .frame(maxWidth: .infinity)
+                        .alert(isPresented: $isShowingDarknessValueOutOfBoundsAlert) {
+                            Alert(title: Text("Error"),
+                                  message: Text("The threshold value must be in the interval [\(darknessInterval.lowerBound.formattedNoFractionDigits), \(darknessInterval.upperBound.formattedNoFractionDigits)]"),
+                                  dismissButton: .default(Text("OK")))
+                        }
                     
                     HStack(alignment: .firstTextBaseline) {
                         Text("Current Ambient Light Level:")
-                        Text("\(reader.ambientLightValue.formattedNoFractionDigits)")
+                        Text(reader.ambientLightValue >= 0
+                             ? reader.ambientLightValue.formattedNoFractionDigits
+                             : "Unavailable")
                             .font(.system(size: 12).monospacedDigit())
                     }
                     .font(.system(size: 12))
                     .foregroundColor(Color(NSColor.secondaryLabelColor))
                     
                     
-                    Text("Delay Time:")
-                        .padding(.top, 22)
-                    
-                    HStack(alignment: .firstTextBaseline) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack(alignment: .firstTextBaseline) {
+                            Text("Delay Time:")
+                            Spacer()
+                            Text(settings.darknessThresholdIntervalInSeconds.formattedTime)
+                                .font(.system(size: 12, weight: .medium).monospacedDigit())
+                        }
+
                         Slider(value: $settings.darknessThresholdIntervalInSeconds, in: 15...600, step: 15)
-                        Text(settings.darknessThresholdIntervalInSeconds.formattedTime)
-                            .font(.system(size: 12, weight: .medium).monospacedDigit())
-                            .frame(width: 50, alignment: .trailing)
+                            .frame(maxWidth: .infinity)
                     }
+                    .padding(.top, 22)
                 }
             }
             .disabled(!settings.isChangeSystemAppearanceBasedOnAmbientLightEnabled)
@@ -194,14 +212,14 @@ struct SettingsView: View {
             Text(settings.currentSettingsDescription)
                 .font(.system(size: 11))
                 .foregroundColor(Color(NSColor.tertiaryLabelColor))
-//                .multilineTextAlignment(.center)
-                .lineLimit(nil)
+                .fixedSize(horizontal: false, vertical: true)
 
             Divider()
 
             brightnessControls
         }
         .padding(.trailing, isScreenshotMode ? 0 : 24)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .background {
             if !isScreenshotMode {
                 SettingsScrollerOffset()
@@ -218,29 +236,44 @@ struct SettingsView: View {
             Toggle("Adjust Brightness Based on Ambient Light", isOn: $settings.isAdjustBrightnessBasedOnAmbientLightEnabled)
 
             VStack(alignment: .leading, spacing: 8) {
-                brightnessSlider("Normal", value: $settings.brightnessNormalLevel, range: 0...1)
-                brightnessSlider("Minimum", value: $settings.brightnessMinimumLevel,
+                brightnessSlider("Maximum Brightness", value: $settings.brightnessNormalLevel, range: 0...1)
+                brightnessSlider("Minimum Brightness", value: $settings.brightnessMinimumLevel,
                                  range: brightnessMinimumRange)
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("Curve Steepness")
-                    Slider(value: $settings.brightnessCurveSteepness, in: 0.5...2.0)
-                    HStack { Text("Gentle"); Spacer(); Text("Aggressive") }
-                        .font(.system(size: 10)).foregroundColor(Color(NSColor.secondaryLabelColor))
+                    Text("Brightness Response Shape")
+                    ZStack {
+                        Rectangle()
+                            .fill(Color(NSColor.secondaryLabelColor).opacity(0.7))
+                            .frame(width: 1, height: 12)
+                            .allowsHitTesting(false)
+                        Slider(value: brightnessResponseShapeBinding,
+                               in: DMBBrightnessCurve.responseShapeRange)
+                            .frame(maxWidth: .infinity)
+                    }
+                    HStack(spacing: 0) {
+                        Text("Slower at ends")
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        Text("Linear")
+                            .frame(maxWidth: .infinity, alignment: .center)
+                        Text("Faster at ends")
+                            .frame(maxWidth: .infinity, alignment: .trailing)
+                    }
+                    .font(.system(size: 10))
+                    .foregroundColor(Color(NSColor.secondaryLabelColor))
                 }
                 VStack(alignment: .leading, spacing: 4) {
                     HStack {
-                        Text("Ambient Response Factor")
+                        Text("Brightness Transition Range")
                         Spacer()
-                        Text("\(settings.brightnessAmbientResponseFactor, specifier: "%.2f")×")
-                            .monospacedDigit()
                     }
-                    Slider(value: $settings.brightnessAmbientResponseFactor,
-                           in: DMBBrightnessCurve.ambientResponseFactorRange,
-                           step: 0.05)
-                    HStack { Text("Darker room needed"); Spacer(); Text("Dims sooner") }
+                    Slider(value: $settings.brightnessTransitionRange,
+                           in: DMBBrightnessCurve.transitionRangeMultiplierRange)
+                        .frame(maxWidth: .infinity)
+                    HStack { Text("Shorter"); Spacer(); Text("Longer") }
                         .font(.system(size: 10)).foregroundColor(Color(NSColor.secondaryLabelColor))
-                    Text("Lower factors shift the same brightness levels into darker conditions.")
+                    Text("Longer ranges spread the transition toward both darker and brighter conditions.")
                         .font(.system(size: 10)).foregroundColor(Color(NSColor.tertiaryLabelColor))
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
             .disabled(!settings.isAdjustBrightnessBasedOnAmbientLightEnabled || !brightness.isAvailable)
@@ -249,8 +282,8 @@ struct SettingsView: View {
                 Text("Ambient: \(brightness.ambient, specifier: "%.0f")")
                 Text("Target: \(brightness.targetBrightness * 100, specifier: "%.0f")%")
                 Spacer()
-                if let until = brightness.pausedUntil, until > Date() {
-                    Text("Paused (manual adjustment)")
+                if brightness.isBrightnessControlPaused {
+                    Text(brightness.isPausedByUser ? "Paused" : "Paused (manual adjustment)")
                     Button("Resume") { brightness.resume() }
                 } else if settings.isAdjustBrightnessBasedOnAmbientLightEnabled {
                     Text(brightness.isAvailable ? "Active" : "Display unavailable")
@@ -264,17 +297,16 @@ struct SettingsView: View {
             BrightnessCurveGraph(threshold: settings.darknessThreshold,
                                  normal: settings.brightnessNormalLevel,
                                  minimum: settings.brightnessMinimumLevel,
-                                 steepness: settings.brightnessCurveSteepness,
-                                 ambientResponseFactor: settings.brightnessAmbientResponseFactor,
-                                 ambient: brightness.smoothedAmbient)
+                                 responseShape: settings.brightnessResponseShape,
+                                 transitionRange: settings.brightnessTransitionRange,
+                                 transitionCenterScale: settings.brightnessTransitionCenterScale,
+                                 ambient: reader.ambientLightValue)
                 .frame(height: 184)
 
             Text("Turn off “Automatically adjust brightness” in System Settings to prevent competing adjustments.")
                 .font(.system(size: 10))
                 .foregroundColor(Color(NSColor.tertiaryLabelColor))
-
-            Button("Reset brightness settings") { settings.resetBrightnessSettings() }
-                .font(.system(size: 11))
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 
@@ -288,6 +320,7 @@ struct SettingsView: View {
             }
             .font(.system(size: 12))
             Slider(value: value, in: range)
+                .frame(maxWidth: .infinity)
         }
     }
 
@@ -352,8 +385,9 @@ private struct BrightnessCurveGraph: View {
     let threshold: Double
     let normal: Double
     let minimum: Double
-    let steepness: Double
-    let ambientResponseFactor: Double
+    let responseShape: Double
+    let transitionRange: Double
+    let transitionCenterScale: Double
     let ambient: Double
 
     var body: some View {
@@ -362,9 +396,16 @@ private struct BrightnessCurveGraph: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Brightness response")
                         .font(.system(size: 12, weight: .semibold))
-                    Text("Logarithmic ambient scale")
+                    Text("0.01–30,000 lux · logarithmic")
                         .font(.system(size: 10))
                         .foregroundColor(Color(NSColor.secondaryLabelColor))
+                    HStack(spacing: 8) {
+                        graphLegendItem("Minimum", color: .orange)
+                        graphLegendItem("Maximum", color: .cyan)
+                        graphLegendItem("Current", color: Color.accentColor)
+                    }
+                    .font(.system(size: 8))
+                    .foregroundColor(Color(NSColor.tertiaryLabelColor))
                 }
                 Spacer()
                 Text("\(normal * 100, specifier: "%.0f")% → \(minimum * 100, specifier: "%.0f")%")
@@ -380,10 +421,15 @@ private struct BrightnessCurveGraph: View {
                 let top: CGFloat = 7
                 let bottom: CGFloat = 18
                 let plot = CGRect(x: left, y: top, width: max(1, size.width - left - right), height: max(1, size.height - top - bottom))
-                let xMin = max(threshold * 0.02, 0.001)
-                let xMax = max(threshold * 4, xMin * 2)
+                let endpoints = DMBBrightnessCurve.ambientEndpoints(threshold: threshold,
+                                                                    transitionRange: transitionRange,
+                                                                    transitionCenterScale: transitionCenterScale)
+                let darkEndpoint = endpoints.dark
+                let brightEndpoint = endpoints.bright
+                let xMin = DMBBrightnessCurve.ambientGraphRange.lowerBound
+                let xMax = DMBBrightnessCurve.ambientGraphRange.upperBound
                 func x(_ value: Double) -> CGFloat {
-                    let fraction = min(max((log(max(value, xMin)) - log(xMin)) / (log(xMax) - log(xMin)), 0), 1)
+                    let fraction = DMBBrightnessCurve.normalizedAmbientGraphPosition(value) ?? 0
                     return plot.minX + CGFloat(fraction) * plot.width
                 }
                 func y(_ value: Double) -> CGFloat { plot.maxY - CGFloat(value) * plot.height }
@@ -398,23 +444,14 @@ private struct BrightnessCurveGraph: View {
                                  at: CGPoint(x: left - 6, y: lineY), anchor: .trailing)
                 }
 
-                for anchor in [threshold * 0.2 * ambientResponseFactor,
-                               threshold,
-                               threshold * 1.6 * ambientResponseFactor] where anchor > 0 {
-                    var guide = Path()
-                    guide.move(to: CGPoint(x: x(anchor), y: plot.minY))
-                    guide.addLine(to: CGPoint(x: x(anchor), y: plot.maxY))
-                    context.stroke(guide, with: .color(Color(NSColor.tertiaryLabelColor).opacity(0.5)),
-                                   style: StrokeStyle(lineWidth: 0.8, dash: [3, 3]))
-                }
-
                 var curve = Path()
-                for index in 0...100 {
-                    let fraction = Double(index) / 100
+                for index in 0...400 {
+                    let fraction = Double(index) / 400
                     let sample = exp(log(xMin) + fraction * (log(xMax) - log(xMin)))
                     let response = DMBBrightnessCurve.targetBrightness(ambient: sample, threshold: threshold,
-                                                                        normal: normal, minimum: minimum, steepness: steepness,
-                                                                        ambientResponseFactor: ambientResponseFactor)
+                                                                        normal: normal, minimum: minimum, responseShape: responseShape,
+                                                                        transitionRange: transitionRange,
+                                                                        transitionCenterScale: transitionCenterScale)
                     let point = CGPoint(x: x(sample), y: y(response))
                     if index == 0 { curve.move(to: point) } else { curve.addLine(to: point) }
                 }
@@ -435,16 +472,27 @@ private struct BrightnessCurveGraph: View {
                     endPoint: CGPoint(x: plot.maxX, y: plot.minY)
                 ), style: StrokeStyle(lineWidth: 2.4, lineCap: .round, lineJoin: .round))
 
-                if ambient > 0 {
+                for (boundary, color) in [(darkEndpoint, Color.orange), (brightEndpoint, Color.cyan)] {
+                    let brightness = DMBBrightnessCurve.targetBrightness(ambient: boundary,
+                                                                         threshold: threshold,
+                                                                         normal: normal,
+                                                                         minimum: minimum,
+                                                                         responseShape: responseShape,
+                                                                         transitionRange: transitionRange,
+                                                                         transitionCenterScale: transitionCenterScale)
+                    let point = CGPoint(x: x(boundary), y: y(brightness))
+                    let marker = Path(ellipseIn: CGRect(x: point.x - 3.5, y: point.y - 3.5,
+                                                        width: 7, height: 7))
+                    context.fill(marker, with: .color(color))
+                    context.stroke(marker, with: .color(Color(NSColor.windowBackgroundColor)), lineWidth: 1)
+                }
+
+                if DMBBrightnessCurve.normalizedAmbientGraphPosition(ambient) != nil {
                     let response = DMBBrightnessCurve.targetBrightness(ambient: ambient, threshold: threshold,
-                                                                        normal: normal, minimum: minimum, steepness: steepness,
-                                                                        ambientResponseFactor: ambientResponseFactor)
+                                                                        normal: normal, minimum: minimum, responseShape: responseShape,
+                                                                        transitionRange: transitionRange,
+                                                                        transitionCenterScale: transitionCenterScale)
                     let marker = CGPoint(x: x(ambient), y: y(response))
-                    var markerGuide = Path()
-                    markerGuide.move(to: marker)
-                    markerGuide.addLine(to: CGPoint(x: marker.x, y: plot.maxY))
-                    context.stroke(markerGuide, with: .color(Color.accentColor.opacity(0.55)),
-                                   style: StrokeStyle(lineWidth: 1, dash: [2, 3]))
                     context.fill(Path(ellipseIn: CGRect(x: marker.x - 9, y: marker.y - 9, width: 18, height: 18)),
                                  with: .color(Color.accentColor.opacity(0.16)))
                     context.fill(Path(ellipseIn: CGRect(x: marker.x - 5, y: marker.y - 5, width: 10, height: 10)),
@@ -453,12 +501,24 @@ private struct BrightnessCurveGraph: View {
                                  with: .color(Color.accentColor))
                 }
 
-                context.draw(Text("0.02×T").font(.system(size: 8, weight: .medium)).foregroundColor(Color(NSColor.tertiaryLabelColor)),
-                             at: CGPoint(x: plot.minX, y: size.height - 4), anchor: .leading)
-                context.draw(Text("T").font(.system(size: 8, weight: .medium)).foregroundColor(Color(NSColor.tertiaryLabelColor)),
-                             at: CGPoint(x: x(max(threshold, xMin)), y: size.height - 4), anchor: .center)
-                context.draw(Text("4×T").font(.system(size: 8, weight: .medium)).foregroundColor(Color(NSColor.tertiaryLabelColor)),
-                             at: CGPoint(x: plot.maxX, y: size.height - 4), anchor: .trailing)
+                let ticks: [(Double, String)] = [
+                    (0.01, "0.01"), (0.1, "0.1"), (1, "1"), (10, "10"),
+                    (100, "100"), (1_000, "1k"), (10_000, "10k")
+                ]
+                for (index, tick) in ticks.enumerated() {
+                    let tickX = x(tick.0)
+                    var tickMark = Path()
+                    tickMark.move(to: CGPoint(x: tickX, y: plot.maxY))
+                    tickMark.addLine(to: CGPoint(x: tickX, y: plot.maxY + 3))
+                    context.stroke(tickMark,
+                                   with: .color(Color(NSColor.tertiaryLabelColor).opacity(0.75)),
+                                   lineWidth: 0.8)
+                    let anchor: UnitPoint = index == 0 ? .leading : (index == ticks.count - 1 ? .trailing : .center)
+                    context.draw(Text(tick.1).font(.system(size: 8, weight: .medium))
+                                    .foregroundColor(Color(NSColor.tertiaryLabelColor)),
+                                 at: CGPoint(x: tickX, y: size.height - 4),
+                                 anchor: anchor == .leading ? .leading : (anchor == .trailing ? .trailing : .center))
+                }
             }
             .frame(height: 112)
         }
@@ -470,6 +530,13 @@ private struct BrightnessCurveGraph: View {
         )
         .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous)
             .stroke(Color(NSColor.separatorColor).opacity(0.45), lineWidth: 0.7))
+    }
+
+    private func graphLegendItem(_ title: String, color: Color) -> some View {
+        HStack(spacing: 3) {
+            Circle().fill(color).frame(width: 5, height: 5)
+            Text(title)
+        }
     }
 }
 

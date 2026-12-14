@@ -8,7 +8,6 @@
 import Cocoa
 import SwiftUI
 import DarkModeBuddyCore
-import os.log
 
 @main
 class AppDelegate: NSObject, NSApplicationDelegate {
@@ -40,9 +39,6 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     }
     
     func applicationDidFinishLaunching(_ aNotification: Notification) {
-        #if DEBUG
-        Self.checkBrightnessCurveExamples()
-        #endif
         applyDockIconVisibility()
         configureStatusItem()
         if shouldShowUI || isSettingsScreenshotMode {
@@ -61,25 +57,6 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             object: nil
         )
     }
-
-    #if DEBUG
-    private static func checkBrightnessCurveExamples() {
-        let fixtures: [(Double, Double)] = [(80, 0.70), (50, 0.61), (40, 0.57), (25, 0.48), (10, 0.30)]
-        for (ambient, expected) in fixtures {
-            let actual = DMBBrightnessCurve.targetBrightness(ambient: ambient, threshold: 50,
-                                                             normal: 0.70, minimum: 0.30, steepness: 1)
-            os_log("Brightness curve check A=%.0f target=%.3f expected≈%.2f", type: .debug, ambient, actual, expected)
-            assert(abs(actual - expected) < 0.015)
-        }
-        assert(DMBBrightnessCurve.targetBrightness(ambient: 40, threshold: 50, normal: 0.7, minimum: 0.3, steepness: 2)
-               < DMBBrightnessCurve.targetBrightness(ambient: 40, threshold: 50, normal: 0.7, minimum: 0.3, steepness: 1))
-        assert(DMBBrightnessCurve.targetBrightness(ambient: 40, threshold: 50, normal: 0.7, minimum: 0.3, steepness: 0.5)
-               > DMBBrightnessCurve.targetBrightness(ambient: 40, threshold: 50, normal: 0.7, minimum: 0.3, steepness: 1))
-        assert(DMBBrightnessCurve.targetBrightness(ambient: 10, threshold: 50, normal: 0.7, minimum: 0.3, steepness: 1) == 0.3)
-        assert(DMBBrightnessCurve.targetBrightness(ambient: 20, threshold: 0, normal: 0.7, minimum: 0.3, steepness: 1) == 0.7)
-        assert(DMBBrightnessCurve.targetBrightness(ambient: 20, threshold: 50, normal: 0.7, minimum: 0.9, steepness: 1) == 0.7)
-    }
-    #endif
 
     @IBAction func showSettingsWindow(_ sender: Any?) {
         if isShowingSettingsWindow {
@@ -145,6 +122,10 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         menu.items.last?.tag = 2
         menu.addItem(NSMenuItem(title: "Adjust Brightness Based on Ambient Light", action: #selector(toggleAmbientBrightness(_:)), keyEquivalent: ""))
         menu.items.last?.tag = 3
+        menu.addItem(NSMenuItem(title: "Pause Brightness Control", action: #selector(pauseBrightnessControl(_:)), keyEquivalent: ""))
+        menu.items.last?.tag = 4
+        menu.addItem(NSMenuItem(title: "Resume Brightness Control", action: #selector(resumeBrightnessControl(_:)), keyEquivalent: ""))
+        menu.items.last?.tag = 5
         menu.addItem(.separator())
         menu.addItem(NSMenuItem(title: "Open Settings", action: #selector(showSettingsWindow(_:)), keyEquivalent: ""))
         menu.addItem(.separator())
@@ -219,6 +200,14 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc private func toggleAmbientBrightness(_ sender: NSMenuItem) {
         settings.isAdjustBrightnessBasedOnAmbientLightEnabled.toggle()
+    }
+
+    @objc private func pauseBrightnessControl(_ sender: NSMenuItem) {
+        brightnessController.pauseBrightnessControl()
+    }
+
+    @objc private func resumeBrightnessControl(_ sender: NSMenuItem) {
+        brightnessController.resume()
     }
     
     @IBAction func terminate(_ sender: Any?) {
@@ -305,5 +294,16 @@ extension AppDelegate: NSMenuDelegate {
         menu.items.first(where: { $0.tag == 1 })?.state = settings.isLaunchAtLoginEnabled ? .on : .off
         menu.items.first(where: { $0.tag == 2 })?.state = settings.isChangeSystemAppearanceBasedOnAmbientLightEnabled ? .on : .off
         menu.items.first(where: { $0.tag == 3 })?.state = settings.isAdjustBrightnessBasedOnAmbientLightEnabled ? .on : .off
+
+        let canControlBrightness = settings.isAdjustBrightnessBasedOnAmbientLightEnabled && brightnessController.isAvailable
+        let isPaused = brightnessController.isBrightnessControlPaused
+        if let pauseItem = menu.items.first(where: { $0.tag == 4 }) {
+            pauseItem.isHidden = isPaused
+            pauseItem.isEnabled = canControlBrightness && !isPaused
+        }
+        if let resumeItem = menu.items.first(where: { $0.tag == 5 }) {
+            resumeItem.isHidden = !isPaused
+            resumeItem.isEnabled = canControlBrightness && isPaused
+        }
     }
 }

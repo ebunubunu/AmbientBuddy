@@ -25,7 +25,12 @@ public final class DMBBrightnessController: ObservableObject {
     @Published public private(set) var targetBrightness: Double = 0.7
     @Published public private(set) var actualBrightness: Double?
     @Published public private(set) var pausedUntil: Date?
+    @Published public private(set) var isPausedByUser = false
     @Published public private(set) var isAvailable = true
+
+    public var isBrightnessControlPaused: Bool {
+        isPausedByUser || (pausedUntil.map { $0 > Date() } ?? false)
+    }
 
     public init(settings: DMBSettings,
                 reader: DMBAmbientLightSensorReader,
@@ -54,9 +59,9 @@ public final class DMBBrightnessController: ObservableObject {
             .sink { [weak self] _ in self?.recalculateTarget(force: true) }.store(in: &cancellables)
         settings.$brightnessMinimumLevel.receive(on: RunLoop.main)
             .sink { [weak self] _ in self?.recalculateTarget(force: true) }.store(in: &cancellables)
-        settings.$brightnessCurveSteepness.receive(on: RunLoop.main)
+        settings.$brightnessResponseShape.receive(on: RunLoop.main)
             .sink { [weak self] _ in self?.recalculateTarget(force: true) }.store(in: &cancellables)
-        settings.$brightnessAmbientResponseFactor.receive(on: RunLoop.main)
+        settings.$brightnessTransitionRange.receive(on: RunLoop.main)
             .sink { [weak self] _ in self?.recalculateTarget(force: true) }.store(in: &cancellables)
         setupWakeHandling()
         if settings.isAdjustBrightnessBasedOnAmbientLightEnabled { setEnabled(true) }
@@ -64,13 +69,32 @@ public final class DMBBrightnessController: ObservableObject {
 
     public func resume() {
         guard settings.isAdjustBrightnessBasedOnAmbientLightEnabled else { return }
+        isPausedByUser = false
         pausedUntil = nil
         manualMismatchChecks = 0
         actualBrightness = display.currentBrightness()
         lastAppSetBrightness = actualBrightness
         changedDisplay = false
+        guard isAvailable, isActive else { return }
+        startFadeTimer()
         logState("active (resumed)")
         recalculateTarget(force: true)
+    }
+
+    public func pauseBrightnessControl() {
+        guard settings.isAdjustBrightnessBasedOnAmbientLightEnabled,
+              isAvailable, isActive, !isBrightnessControlPaused else { return }
+        isPausedByUser = true
+        pausedUntil = nil
+        manualOverrideSinceChange = true
+        changedDisplay = false
+        actualBrightness = display.currentBrightness()
+        lastAppSetBrightness = actualBrightness
+        manualMismatchChecks = 0
+        fadeTimer?.invalidate()
+        fadeTimer = nil
+        lastFadeTickTime = nil
+        logState("paused (user)")
     }
 
     public func restoreOnQuit() {
@@ -91,11 +115,8 @@ public final class DMBBrightnessController: ObservableObject {
             manualOverrideSinceChange = false
             pausedUntil = nil
             isActive = true
-            lastFadeTickTime = Date()
-            fadeTimer?.invalidate()
-            fadeTimer = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak self] _ in
-                self?.fadeTick()
-            }
+            isPausedByUser = false
+            startFadeTimer()
             recalculateTarget(force: true)
             logState("active")
         } else {
@@ -104,6 +125,7 @@ public final class DMBBrightnessController: ObservableObject {
             fadeTimer = nil
             lastFadeTickTime = nil
             pausedUntil = nil
+            isPausedByUser = false
             if changedDisplay && !manualOverrideSinceChange {
                 _ = display.setBrightness(settings.brightnessNormalLevel)
                 lastAppSetBrightness = settings.brightnessNormalLevel
@@ -111,6 +133,14 @@ public final class DMBBrightnessController: ObservableObject {
                 logState("restored")
             }
             changedDisplay = false
+        }
+    }
+
+    private func startFadeTimer() {
+        fadeTimer?.invalidate()
+        lastFadeTickTime = Date()
+        fadeTimer = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak self] _ in
+            self?.fadeTick()
         }
     }
 
@@ -140,8 +170,9 @@ public final class DMBBrightnessController: ObservableObject {
             threshold: settings.darknessThreshold,
             normal: settings.brightnessNormalLevel,
             minimum: settings.brightnessMinimumLevel,
-            steepness: settings.brightnessCurveSteepness,
-            ambientResponseFactor: settings.brightnessAmbientResponseFactor
+            responseShape: settings.brightnessResponseShape,
+            transitionRange: settings.brightnessTransitionRange,
+            transitionCenterScale: settings.brightnessTransitionCenterScale
         )
         guard force || abs(next - targetBrightness) >= 0.01 else { return }
         targetBrightness = next
@@ -153,18 +184,16 @@ public final class DMBBrightnessController: ObservableObject {
     }
 
     private var normalizedUndershoot: Double {
-        let threshold = settings.darknessThreshold
-        guard threshold > 0, smoothedAmbient >= 0 else { return 0 }
-        let factor = min(max(settings.brightnessAmbientResponseFactor,
-                             DMBBrightnessCurve.ambientResponseFactorRange.lowerBound),
-                         DMBBrightnessCurve.ambientResponseFactorRange.upperBound)
-        let start = 1.6 * threshold * factor
-        let full = 0.2 * threshold * factor
-        return min(max(log(start / max(smoothedAmbient, full)) / log(start / full), 0), 1)
+        DMBBrightnessCurve.normalizedUndershoot(
+            ambient: smoothedAmbient,
+            threshold: settings.darknessThreshold,
+            transitionRange: settings.brightnessTransitionRange,
+            transitionCenterScale: settings.brightnessTransitionCenterScale
+        )
     }
 
     private func fadeTick() {
-        guard settings.isAdjustBrightnessBasedOnAmbientLightEnabled, isActive else { return }
+        guard settings.isAdjustBrightnessBasedOnAmbientLightEnabled, isActive, !isPausedByUser else { return }
         let now = Date()
         let elapsed = min(max(now.timeIntervalSince(lastFadeTickTime ?? now), 0), 0.5)
         lastFadeTickTime = now

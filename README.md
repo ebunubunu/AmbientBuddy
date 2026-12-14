@@ -1,39 +1,48 @@
-<img src="./Assets/icon-small.png" width="128">
+# AmbientBuddy
 
-# DarkModeBuddy
+## Why it exists
 
-Automatically switch your Mac between light and dark modes based on the ambient light sensor.
+Ever sat in a gloomy room on a dark winter afternoon, squinting at a bright screen, patiently waiting for macOS to finally switch to Dark Mode at sunset?
 
-I've never been a fan of the built-in "Auto" mode on macOS because it's based on time of day and it will not switch the Mac to Dark Mode while I'm actively using it (which is a problem, since I'm pretty much always using my Mac).
+AmbientBuddy to the rescue — it doesn't wait for sunset. It reads your Mac's ambient light sensor and adapts to the room you're actually in, not the time of day:
 
-The solution for that is DarkModeBuddy. It's a tiny app that keeps running in the background and reads the ambient light sensor on your Mac (the same one it uses to adjust the brightness of your screen). When the ambient light level falls below the configured value, DarkModeBuddy automatically switches the Mac into Dark Mode. When the ambient light level rises above the configured value, it goes back into Light mode. This does not happen instantaneously: in order to prevent flickering, the change in ambient light level must persist for a certain amount of time, which can also be configured in the app's settings.
+- **Appearance** — Light/Dark Mode switches when the room gets dark or bright, at a threshold you set.
+- **Brightness** — the display dims and brightens smoothly along a configurable curve as the light around you changes.
 
-<img src="./Assets/screenshot3.png" width="497">
+Colour temperature is deliberately left to f.lux or Night Shift — AmbientBuddy complements them.
 
-# Compatibility
+<p align="center">
+  <img src="Assets/AmbientBuddy_settings.png" alt="AmbientBuddy settings" width="420">
+</p>
 
-**DarkModeBuddy requires macOS Catalina or later and a Mac with a built-in ambient light sensor. External displays with ambient light sensors are not currently supported.**
+## Features
 
-Below is a non-exhaustive list of Mac models that have been verified to work with DarkModeBuddy. If your Mac is newer than any of the models on the list, it is likely to be supported as well.
+- **Automatic appearance:** Set the ambient-light threshold and delay for switching between Dark and Light Mode. Smoothed readings and the delay prevent flickering from brief shadows or light hovering near the threshold.
+- **Sunset lock:** Optionally block switching back to Light Mode between local sunset and sunrise, even in a brightly lit room. It never forces Dark Mode at sunset. Location is set or refreshed in Settings.
+- **Automatic brightness:** Set maximum and minimum brightness, then tune the response:
+  - **Brightness Response Shape** — from *Slower at ends*, through *Linear*, to *Faster at ends*.
+  - **Brightness Transition Range** — spreads the transition across darker and brighter ambient conditions.
+  - The graph shows the response curve, its transition endpoints, and the current sensor reading and target brightness. The settings window also shows the current ambient reading next to the appearance threshold; the graph's ambient scale is logarithmic, from 0.01 to 30,000 lux.
+- **Manual control:** Pause and resume automatic brightness from the menu bar. AmbientBuddy also pauses when it detects a manual brightness adjustment, so it doesn't fight your change.
+- **Menu bar controls:** Open Settings, toggle automatic theme or brightness control, pause/resume brightness control, launch at login, and quit.
+- **Dock visibility:** Optionally hide AmbientBuddy from the Dock and App Switcher; menu bar controls stay available.
 
-- MacBook Air (M1, 2020)
-- MacBook Air (13-inch, Mid 2013)
-- MacBook Pro (M1, 2020)
-- iMac (Retina 5K, 27-inch, 2020)
-- iMac (27-inch, Late 2012)
-- MacBook Pro 16" (2019)
-- MacBook Pro 16" (2021)
-- MacBook Pro 13" (2019)
-- MacBook Pro 13" (2018)
-- MacBook Pro (13-inch, 2016, Four Thunderbolt 3 Ports)
-- MacBook Pro (Retina, 15-inch, Mid 2015)
-- MacBook Pro (Retina, 13-inch, Early 2015)
-- MacBook Pro (Retina, 15-inch, Mid 2014)
+## Requirements and limitations
 
-Pull requests adding support to hardware that's not currently supported are more than welcome.
+- macOS 12 or later.
+- A Mac with a built-in ambient light sensor. Macs without one and external displays are not supported; brightness control applies to the built-in display only.
+- Tested on a MacBook Air with M1.
 
-# Download
+AmbientBuddy relies on undocumented macOS interfaces to read the ambient light sensor and control brightness and appearance, because Apple provides no public API for this. A future macOS update may change or break these interfaces, and the app cannot be distributed via the Mac App Store.
 
-DarkModeBuddy is available for free (it's also open-source). If you prefer, you can pay any amount you'd like in order to support my work.
+## Build
 
-[You can always get the latest build on Gumroad](https://darkmodebuddy.app).
+Open `DarkModeBuddy.xcodeproj` in Xcode, select the **DarkModeBuddy** scheme, then build and run. The project includes its dependencies.
+
+## Credit and license
+
+AmbientBuddy is an unofficial fork of [DarkModeBuddy](https://github.com/insidegui/DarkModeBuddy) by [Guilherme Rambo](https://github.com/insidegui) — thanks for the original project. Not affiliated with or endorsed by him; if you only need appearance switching, use the original.
+
+Licensed under the BSD 2-Clause License. See [LICENSE](LICENSE).
+
+Vibe-coded by a noob. Use at your own risk.
