@@ -106,6 +106,26 @@
       .shot-chip b { color: var(--amber); font-weight: 600; }
       .hero-visual figcaption { margin: 16px 2px 0; font-size: 13.5px; color: var(--muted-on-dark); }
 
+
+      /* ---------- Showcase rows (alternating screenshots) ---------- */
+      .hero-points { margin: 26px 0 0; padding: 0; list-style: none; display: grid; gap: 14px; max-width: 34em; }
+      .hero-points li { padding-left: 18px; border-left: 3px solid var(--amber); }
+      .hero-points b { display: block; font-size: 15.5px; }
+      .hero-points span { font-size: 14.5px; color: var(--ink-soft); }
+      .showcase-light { background: #fdfaf2; border-block: 1px solid var(--cream-2); }
+      .showcase-grid { display: grid; grid-template-columns: 0.92fr 1.08fr; gap: clamp(28px, 5vw, 64px); align-items: start; }
+      .showcase-shot { margin: 0; }
+      .showcase-shot img { width: 100%; max-width: 420px; height: auto; border-radius: 18px; box-shadow: 0 30px 60px rgba(32,38,46,.28); }
+      .showcase-copy h2 { margin-top: 0; }
+      .showcase-points { margin: 22px 0 0; padding: 0; list-style: none; display: grid; gap: 16px; }
+      .showcase-points li { padding-left: 18px; border-left: 3px solid var(--teal); }
+      .showcase-points b { display: block; font-size: 16px; }
+      .showcase-points span { font-size: 15px; color: var(--ink-soft); }
+      @media (max-width: 880px) {
+        .showcase-grid { grid-template-columns: 1fr; }
+        .showcase-shot img { margin-inline: auto; }
+      }
+
       /* ---------- Sections ---------- */
       section { padding: clamp(56px, 9vh, 96px) 0; }
       .section-head { max-width: 720px; margin-bottom: clamp(30px, 5vh, 48px); }
@@ -315,66 +335,48 @@
               <span>macOS 12 or later</span>
               <span>Built-in ambient light sensor required</span>
             </p>
+            <ul class="hero-points">
+              <li><b>Automatic appearance</b><span>Light and Dark Mode switch at a lux threshold you set — smoothed readings plus a delay you choose prevent flickering from brief shadows.</span></li>
+              <li><b>Sunset lock</b><span>Optionally holds Dark Mode between local sunset and sunrise, even in a brightly lit room. It never forces Dark Mode at sunset.</span></li>
+              <li><b>Out of the way</b><span>Launch at login, optionally hidden from Dock and App Switcher — it lives in the menu bar.</span></li>
+            </ul>
           </div>
         </div>
 
         <div class="hero-visual">
           <figure class="hero-visual-inner" style="margin:0">
             <div class="shot-frame">
-              <img src="https://raw.githubusercontent.com/ebunubunu/AmbientBuddy/main/Assets/AmbientBuddy_settings.png" alt="AmbientBuddy settings window showing appearance threshold, sunset lock, and brightness curve controls" />
+              <img src="https://raw.githubusercontent.com/ebunubunu/AmbientBuddy/main/Assets/AmbientBuddy_settings_light_upper_demo-coords_rounded.png" alt="Upper half of the AmbientBuddy settings window in Light Mode: launch options, sunset lock, darkness threshold and delay" />
             </div>
-            <span class="shot-chip">Ambient <b>11 lux</b> → Dark · target <b>42%</b></span>
-            <figcaption>One settings window: threshold, delay, sunset lock, and the brightness response curve — with the live sensor reading on the graph.</figcaption>
+            <span class="shot-chip">Ambient <b>49 lux</b> · threshold <b>25 lux</b></span>
+            <figcaption>The upper half of the settings window: appearance switching, threshold, delay, and the sunset lock.</figcaption>
           </figure>
         </div>
       </header>
 
-      <!-- ================= Features ================= -->
-      <section class="features">
+      <!-- ================= Brightness showcase ================= -->
+      <section class="showcase-light">
         <div class="wrap">
-          <div class="section-head">
-            <h2>Appearance and brightness, following the light</h2>
-            <p>Colour temperature is deliberately left to f.lux or Night Shift — AmbientBuddy complements them instead of competing.</p>
-          </div>
-          <div class="feature-grid">
-            <article class="feature">
-              <div class="glyph" aria-hidden="true">
-                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="9" cy="12" r="3.6"/><path d="M9 3.5v2M9 18.5v2M.8 12h2M15.2 12h2M3.2 6.2l1.4 1.4M13.4 16.4l1.4 1.4M3.2 17.8l1.4-1.4M13.4 7.6l1.4-1.4"/><path d="M20.5 15.5A6.5 6.5 0 0 1 17 6.2a7.5 7.5 0 1 0 3.5 9.3Z" fill="currentColor" stroke="none"/></svg>
+          <div class="showcase-grid">
+            <figure class="showcase-shot">
+              <img src="https://raw.githubusercontent.com/ebunubunu/AmbientBuddy/main/Assets/AmbientBuddy_settings_dark_lower_rounded-top.png" alt="Lower half of the AmbientBuddy settings window in Dark Mode: brightness limits, response shape, transition range, and the brightness response graph" />
+            </figure>
+            <div class="showcase-copy">
+              <h2>Brightness along a curve</h2>
+              <p>The display dims and brightens smoothly as the light around you changes — not in one fixed step. Colour temperature is deliberately left to f.lux or Night Shift; AmbientBuddy complements them instead of competing.</p>
+              <ul class="showcase-points">
+                <li><b>Maximum &amp; minimum</b><span>You set how bright it may get and how far it may dim — the floor is yours, not the sensor's.</span></li>
+                <li><b>Response shape</b><span>Slower at the ends, linear, or faster at the ends — how eagerly brightness follows the room.</span></li>
+                <li><b>Transition range</b><span>Longer ranges spread the transition toward both darker and brighter conditions.</span></li>
+                <li><b>Live graph</b><span>The response curve on a logarithmic lux scale, with endpoints and your current reading marked — ambient 48 lux, target 61% in the shot.</span></li>
+                <li><b>Manual control wins</b><span>Adjust brightness yourself and AmbientBuddy notices and pauses. It doesn't fight your change.</span></li>
+              </ul>
+              <div class="menu-strip">
+                <span><i></i>Lives in the menu bar</span>
+                <span><i></i>Launch at login</span>
+                <span><i></i>Toggle theme or brightness control independently</span>
               </div>
-              <h3>Automatic appearance</h3>
-              <p>Light and Dark Mode switch when the room gets dark or bright, at a threshold you set — with a delay you choose. Smoothed readings and the delay prevent flickering from brief shadows or light hovering near the threshold.</p>
-            </article>
-
-            <article class="feature">
-              <div class="glyph" aria-hidden="true">
-                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M3 20.5h18"/><path d="M4 19c5 0 6.5-13 11-13h5"/><circle cx="11.5" cy="10.5" r="2.1" fill="currentColor" stroke="none"/></svg>
-              </div>
-              <h3>Brightness along a curve</h3>
-              <p>The display dims and brightens smoothly as the light around you changes — not in one fixed step. Set maximum and minimum brightness, then tune the <strong>response shape</strong> (slower at the ends, linear, or faster at the ends) and the <strong>transition range</strong> across darker and brighter conditions.</p>
-              <p>The settings graph plots the curve on a logarithmic scale from 0.01 to 30,000 lux, with its endpoints and your current reading marked.</p>
-            </article>
-
-            <article class="feature">
-              <div class="glyph" aria-hidden="true">
-                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M5 18a7 7 0 0 1 14 0"/><path d="M12 4v3M4.6 7.6l2 2M19.4 7.6l-2 2"/><path d="M2.5 21h19"/></svg>
-              </div>
-              <h3>Sunset lock</h3>
-              <p>Optionally block switching back to Light Mode between local sunset and sunrise — even in a brightly lit room. It never forces Dark Mode at sunset; it just holds the line until morning. Location is set or refreshed in Settings.</p>
-            </article>
-
-            <article class="feature">
-              <div class="glyph" aria-hidden="true">
-                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M8 5.5v13M16 5.5v13"/><circle cx="12" cy="12" r="9.2"/></svg>
-              </div>
-              <h3>Manual control wins</h3>
-              <p>Pause and resume automatic brightness from the menu bar whenever you like. And if you adjust the brightness yourself, AmbientBuddy notices and pauses on its own — it doesn't fight your change.</p>
-            </article>
-          </div>
-          <div class="menu-strip">
-            <span><i></i>Lives in the menu bar</span>
-            <span><i></i>Launch at login</span>
-            <span><i></i>Optionally hidden from Dock &amp; App Switcher</span>
-            <span><i></i>Toggle theme or brightness control independently</span>
+            </div>
           </div>
         </div>
       </section>
