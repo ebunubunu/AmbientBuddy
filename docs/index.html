@@ -126,6 +126,20 @@
         .showcase-shot img { margin-inline: auto; }
       }
 
+
+      /* ---------- Centered intro + dark showcase ---------- */
+      .intro { background: radial-gradient(700px 420px at 50% -10%, rgba(227,154,45,.20), transparent 62%), var(--cream); padding: clamp(52px, 8vh, 92px) clamp(20px, 4vw, 56px) clamp(52px, 8vh, 88px); text-align: center; }
+      .intro-inner { max-width: 780px; margin: 0 auto; }
+      .intro .eyebrow { justify-content: center; }
+      .intro .lede { margin-inline: auto; }
+      .intro .cta-row, .intro .hero-note { justify-content: center; }
+      .showcase-dark { background: radial-gradient(520px 420px at 88% -8%, rgba(25,185,143,.16), transparent 60%), radial-gradient(460px 380px at 0% 108%, rgba(227,154,45,.14), transparent 60%), var(--slate); color: var(--paper-on-dark); }
+      .showcase-dark h2 { color: var(--paper-on-dark); }
+      .showcase-dark .showcase-points span { color: var(--muted-on-dark); }
+      .showcase-dark .showcase-points li { border-left-color: var(--amber); }
+      .showcase-dark .showcase-shot img { box-shadow: 0 30px 60px rgba(0,0,0,.5); }
+      .showcase-dark figcaption { margin: 16px 2px 0; font-size: 13.5px; color: var(--muted-on-dark); }
+
       /* ---------- Sections ---------- */
       section { padding: clamp(56px, 9vh, 96px) 0; }
       .section-head { max-width: 720px; margin-bottom: clamp(30px, 5vh, 48px); }
@@ -305,11 +319,10 @@
   </head>
   <body>
     <main>
-      <!-- ================= Hero ================= -->
-      <header class="hero">
-        <div class="hero-copy">
-          <div class="hero-copy-inner">
-            <p class="eyebrow"><img src="https://raw.githubusercontent.com/ebunubunu/AmbientBuddy/main/DarkModeBuddy/Resources/Assets.xcassets/AppIcon.appiconset/icon_512x512@2x.png" alt="" />AmbientBuddy for macOS</p>
+      <!-- ================= Intro ================= -->
+      <header class="intro">
+        <div class="intro-inner">
+          <p class="eyebrow"><img src="https://raw.githubusercontent.com/ebunubunu/AmbientBuddy/main/DarkModeBuddy/Resources/Assets.xcassets/AppIcon.appiconset/icon_512x512@2x.png" alt="" />AmbientBuddy for macOS</p>
             <h1>Your Mac, in tune with the <span class="room-word">ambience</span> — not the clock.</h1>
             <p class="lede">
               Ever sat in a gloomy room on a dark winter afternoon, squinting at a bright screen,
@@ -335,24 +348,30 @@
               <span>macOS 12 or later</span>
               <span>Built-in ambient light sensor required</span>
             </p>
-            <ul class="hero-points">
+        </div>
+      </header>
+
+      <!-- ================= Appearance showcase ================= -->
+      <section class="showcase-dark">
+        <div class="wrap">
+          <div class="showcase-grid">
+            <div class="showcase-copy">
+              <h2>Appearance, following the light</h2>
+              <p>The upper half of the settings window: appearance switching, threshold, delay, and the sunset lock.</p>
+              <ul class="showcase-points">
               <li><b>Automatic appearance</b><span>Light and Dark Mode switch at a lux threshold you set — smoothed readings plus a delay you choose prevent flickering from brief shadows.</span></li>
               <li><b>Sunset lock</b><span>Optionally holds Dark Mode between local sunset and sunrise, even in a brightly lit room. It never forces Dark Mode at sunset.</span></li>
               <li><b>Out of the way</b><span>Launch at login, optionally hidden from Dock and App Switcher — it lives in the menu bar.</span></li>
             </ul>
+            </div>
+            <figure class="showcase-shot">
+              <img src="https://raw.githubusercontent.com/ebunubunu/AmbientBuddy/main/Assets/AmbientBuddy_settings_light_upper_demo-coords_rounded.png" alt="Upper half of the AmbientBuddy settings window in Light Mode: launch options, sunset lock, darkness threshold and delay" />
+              <span class="shot-chip">Ambient <b>49 lux</b> · threshold <b>25 lux</b></span>
+              <figcaption>Light Mode settings on a dark page — the room is bright, the screen follows.</figcaption>
+            </figure>
           </div>
         </div>
-
-        <div class="hero-visual">
-          <figure class="hero-visual-inner" style="margin:0">
-            <div class="shot-frame">
-              <img src="https://raw.githubusercontent.com/ebunubunu/AmbientBuddy/main/Assets/AmbientBuddy_settings_light_upper_demo-coords_rounded.png" alt="Upper half of the AmbientBuddy settings window in Light Mode: launch options, sunset lock, darkness threshold and delay" />
-            </div>
-            <span class="shot-chip">Ambient <b>49 lux</b> · threshold <b>25 lux</b></span>
-            <figcaption>The upper half of the settings window: appearance switching, threshold, delay, and the sunset lock.</figcaption>
-          </figure>
-        </div>
-      </header>
+      </section>
 
       <!-- ================= Brightness showcase ================= -->
       <section class="showcase-light">
