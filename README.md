@@ -12,7 +12,8 @@ AmbientBuddy to the rescue — it doesn't wait for sunset. It reads your Mac's a
 Colour temperature is deliberately left to f.lux or Night Shift — AmbientBuddy complements them.
 
 <p align="center">
-  <img src="Assets/AmbientBuddy_settings.png" alt="AmbientBuddy settings" width="420">
+  <img src="Assets/AmbientBuddy_settings_light_upper_demo-coords_rounded.png" alt="AmbientBuddy settings, upper half in Light Mode: appearance threshold, delay, and sunset lock" width="340">
+  <img src="Assets/AmbientBuddy_settings_dark_lower_rounded-top.png" alt="AmbientBuddy settings, lower half in Dark Mode: brightness limits, response shape, transition range, and response graph" width="340">
 </p>
 
 ## Features
