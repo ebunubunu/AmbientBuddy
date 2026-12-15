@@ -20,34 +20,21 @@ struct SettingsView: View {
         self.isScreenshotMode = isScreenshotMode
     }
 
-    private let darknessInterval: ClosedRange<Double> = 0...30000
+    private let darknessInterval: ClosedRange<Double> = 0...1000
 
-    // Slider geometry: 80% of the track covers 0...6000 (fine control over the
-    // useful indoor range), the remaining 20% covers 6000...30000 for bright
-    // rooms and direct daylight.
-    private let darknessSliderBreakpointPosition: Double = 0.8
-    private let darknessSliderBreakpointValue: Double = 6000
-
+    // Slider geometry: logarithmic mapping over 0...1000 lux. Realistic
+    // thresholds live between roughly 10 and 200 lux (dim room to normally
+    // lit living room); above ~500 lux is office lighting and above 1000 lux
+    // is effectively outdoors, so a higher cap only crushes the useful range
+    // into the first percent of the track. Midpoint ≈ 32 lux, 75% ≈ 178 lux.
     private func value(forSliderPosition position: Double) -> Double {
-        let bp = darknessSliderBreakpointPosition
-        let bv = darknessSliderBreakpointValue
-        let maxV = darknessInterval.upperBound
-        if position <= bp {
-            return (position / bp) * bv
-        } else {
-            return bv + ((position - bp) / (1 - bp)) * (maxV - bv)
-        }
+        guard position > 0 else { return darknessInterval.lowerBound }
+        return max(1, pow(darknessInterval.upperBound, position).rounded())
     }
 
     private func sliderPosition(forValue value: Double) -> Double {
-        let bp = darknessSliderBreakpointPosition
-        let bv = darknessSliderBreakpointValue
-        let maxV = darknessInterval.upperBound
-        if value <= bv {
-            return (value / bv) * bp
-        } else {
-            return bp + ((value - bv) / (maxV - bv)) * (1 - bp)
-        }
+        guard value > 1 else { return 0 }
+        return min(1, log(value) / log(darknessInterval.upperBound))
     }
 
     private var darknessThresholdSliderBinding: Binding<Double> {
